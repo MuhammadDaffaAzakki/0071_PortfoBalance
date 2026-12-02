@@ -8,9 +8,11 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Button
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
@@ -31,13 +33,18 @@ import androidx.compose.ui.unit.dp
 
 @Composable
 fun LoginScreen(
+    isLoading: Boolean,
+    serverError: String?,
+    onClearServerError: () -> Unit,
     onNavigateToRegister: () -> Unit,
-    onLoginSuccess: (String) -> Unit
+    onLoginSubmit: (String, String) -> Unit
 ) {
     var email by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
     var passwordVisible by remember { mutableStateOf(false) }
-    var errorMessage by remember { mutableStateOf<String?>(null) }
+    var localError by remember { mutableStateOf<String?>(null) }
+
+    val displayedError = localError ?: serverError
 
     Scaffold { innerPadding ->
         Column(
@@ -67,11 +74,13 @@ fun LoginScreen(
                 value = email,
                 onValueChange = {
                     email = it
-                    errorMessage = null
+                    localError = null
+                    onClearServerError()
                 },
                 label = { Text("Email") },
                 placeholder = { Text("contoh@email.com") },
                 singleLine = true,
+                enabled = !isLoading,
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
                 shape = RoundedCornerShape(12.dp),
                 modifier = Modifier.fillMaxWidth()
@@ -83,10 +92,12 @@ fun LoginScreen(
                 value = password,
                 onValueChange = {
                     password = it
-                    errorMessage = null
+                    localError = null
+                    onClearServerError()
                 },
                 label = { Text("Kata Sandi") },
                 singleLine = true,
+                enabled = !isLoading,
                 visualTransformation = if (passwordVisible) {
                     VisualTransformation.None
                 } else {
@@ -94,7 +105,10 @@ fun LoginScreen(
                 },
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
                 trailingIcon = {
-                    TextButton(onClick = { passwordVisible = !passwordVisible }) {
+                    TextButton(
+                        onClick = { passwordVisible = !passwordVisible },
+                        enabled = !isLoading
+                    ) {
                         Text(text = if (passwordVisible) "Tutup" else "Lihat")
                     }
                 },
@@ -102,10 +116,10 @@ fun LoginScreen(
                 modifier = Modifier.fillMaxWidth()
             )
 
-            if (errorMessage != null) {
+            if (displayedError != null) {
                 Spacer(modifier = Modifier.height(10.dp))
                 Text(
-                    text = errorMessage!!,
+                    text = displayedError,
                     color = MaterialTheme.colorScheme.error,
                     style = MaterialTheme.typography.bodySmall,
                     modifier = Modifier.fillMaxWidth()
@@ -118,32 +132,42 @@ fun LoginScreen(
                 onClick = {
                     when {
                         email.isBlank() || password.isBlank() -> {
-                            errorMessage = "Email dan kata sandi wajib diisi."
+                            localError = "Email dan kata sandi wajib diisi."
                         }
                         !Patterns.EMAIL_ADDRESS.matcher(email.trim()).matches() -> {
-                            errorMessage = "Format email tidak valid."
+                            localError = "Format email tidak valid."
                         }
                         password.length < 6 -> {
-                            errorMessage = "Kata sandi minimal 6 karakter."
+                            localError = "Kata sandi minimal 6 karakter."
                         }
                         else -> {
-                            // Simulasi arahkan role sementara sebelum koneksi API
-                            val role = if (email.trim().startsWith("admin")) "ADMIN" else "INVESTOR"
-                            onLoginSuccess(role)
+                            onLoginSubmit(email.trim(), password)
                         }
                     }
                 },
+                enabled = !isLoading,
                 shape = RoundedCornerShape(12.dp),
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(50.dp)
             ) {
-                Text(text = "Masuk", fontWeight = FontWeight.SemiBold)
+                if (isLoading) {
+                    CircularProgressIndicator(
+                        color = MaterialTheme.colorScheme.onPrimary,
+                        strokeWidth = 2.dp,
+                        modifier = Modifier.size(22.dp)
+                    )
+                } else {
+                    Text(text = "Masuk", fontWeight = FontWeight.SemiBold)
+                }
             }
 
             Spacer(modifier = Modifier.height(12.dp))
 
-            TextButton(onClick = onNavigateToRegister) {
+            TextButton(
+                onClick = onNavigateToRegister,
+                enabled = !isLoading
+            ) {
                 Text(text = "Belum punya akun? Daftar sekarang")
             }
         }

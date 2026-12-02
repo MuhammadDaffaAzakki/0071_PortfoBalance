@@ -8,11 +8,13 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
@@ -33,15 +35,20 @@ import androidx.compose.ui.unit.dp
 
 @Composable
 fun RegisterScreen(
+    isLoading: Boolean,
+    serverError: String?,
+    onClearServerError: () -> Unit,
     onNavigateBackToLogin: () -> Unit,
-    onRegisterSuccess: () -> Unit
+    onRegisterSubmit: (String, String, String) -> Unit
 ) {
     var fullName by remember { mutableStateOf("") }
     var email by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
     var confirmPassword by remember { mutableStateOf("") }
     var passwordVisible by remember { mutableStateOf(false) }
-    var errorMessage by remember { mutableStateOf<String?>(null) }
+    var localError by remember { mutableStateOf<String?>(null) }
+
+    val displayedError = localError ?: serverError
 
     Scaffold { innerPadding ->
         Column(
@@ -72,10 +79,12 @@ fun RegisterScreen(
                 value = fullName,
                 onValueChange = {
                     fullName = it
-                    errorMessage = null
+                    localError = null
+                    onClearServerError()
                 },
                 label = { Text("Nama Lengkap") },
                 singleLine = true,
+                enabled = !isLoading,
                 shape = RoundedCornerShape(12.dp),
                 modifier = Modifier.fillMaxWidth()
             )
@@ -86,11 +95,13 @@ fun RegisterScreen(
                 value = email,
                 onValueChange = {
                     email = it
-                    errorMessage = null
+                    localError = null
+                    onClearServerError()
                 },
                 label = { Text("Email") },
                 placeholder = { Text("contoh@email.com") },
                 singleLine = true,
+                enabled = !isLoading,
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
                 shape = RoundedCornerShape(12.dp),
                 modifier = Modifier.fillMaxWidth()
@@ -102,10 +113,12 @@ fun RegisterScreen(
                 value = password,
                 onValueChange = {
                     password = it
-                    errorMessage = null
+                    localError = null
+                    onClearServerError()
                 },
                 label = { Text("Kata Sandi") },
                 singleLine = true,
+                enabled = !isLoading,
                 visualTransformation = if (passwordVisible) {
                     VisualTransformation.None
                 } else {
@@ -113,7 +126,10 @@ fun RegisterScreen(
                 },
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
                 trailingIcon = {
-                    TextButton(onClick = { passwordVisible = !passwordVisible }) {
+                    TextButton(
+                        onClick = { passwordVisible = !passwordVisible },
+                        enabled = !isLoading
+                    ) {
                         Text(text = if (passwordVisible) "Tutup" else "Lihat")
                     }
                 },
@@ -127,10 +143,12 @@ fun RegisterScreen(
                 value = confirmPassword,
                 onValueChange = {
                     confirmPassword = it
-                    errorMessage = null
+                    localError = null
+                    onClearServerError()
                 },
                 label = { Text("Konfirmasi Kata Sandi") },
                 singleLine = true,
+                enabled = !isLoading,
                 visualTransformation = if (passwordVisible) {
                     VisualTransformation.None
                 } else {
@@ -141,10 +159,10 @@ fun RegisterScreen(
                 modifier = Modifier.fillMaxWidth()
             )
 
-            if (errorMessage != null) {
+            if (displayedError != null) {
                 Spacer(modifier = Modifier.height(10.dp))
                 Text(
-                    text = errorMessage!!,
+                    text = displayedError,
                     color = MaterialTheme.colorScheme.error,
                     style = MaterialTheme.typography.bodySmall,
                     modifier = Modifier.fillMaxWidth()
@@ -157,33 +175,45 @@ fun RegisterScreen(
                 onClick = {
                     when {
                         fullName.isBlank() || email.isBlank() || password.isBlank() || confirmPassword.isBlank() -> {
-                            errorMessage = "Semua kolom wajib diisi."
+                            localError = "Semua kolom wajib diisi."
                         }
                         !Patterns.EMAIL_ADDRESS.matcher(email.trim()).matches() -> {
-                            errorMessage = "Format email tidak valid."
+                            localError = "Format email tidak valid."
                         }
                         password.length < 6 -> {
-                            errorMessage = "Kata sandi minimal 6 karakter."
+                            localError = "Kata sandi minimal 6 karakter."
                         }
                         password != confirmPassword -> {
-                            errorMessage = "Konfirmasi kata sandi tidak cocok."
+                            localError = "Konfirmasi kata sandi tidak cocok."
                         }
                         else -> {
-                            onRegisterSuccess()
+                            onRegisterSubmit(fullName.trim(), email.trim(), password)
                         }
                     }
                 },
+                enabled = !isLoading,
                 shape = RoundedCornerShape(12.dp),
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(50.dp)
             ) {
-                Text(text = "Daftar", fontWeight = FontWeight.SemiBold)
+                if (isLoading) {
+                    CircularProgressIndicator(
+                        color = MaterialTheme.colorScheme.onPrimary,
+                        strokeWidth = 2.dp,
+                        modifier = Modifier.size(22.dp)
+                    )
+                } else {
+                    Text(text = "Daftar", fontWeight = FontWeight.SemiBold)
+                }
             }
 
             Spacer(modifier = Modifier.height(12.dp))
 
-            TextButton(onClick = onNavigateBackToLogin) {
+            TextButton(
+                onClick = onNavigateBackToLogin,
+                enabled = !isLoading
+            ) {
                 Text(text = "Sudah punya akun? Masuk di sini")
             }
         }
