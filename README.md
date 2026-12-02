@@ -43,3 +43,8 @@ Berikut adalah linimasa pengembangan proyek **PortfoBalance** yang direkonstruks
 * **Arsitektur MVVM & Navigasi** ( `704aaa2` ): Pembuatan struktur *package* MVVM (`data`, `repository`, `ui`, `viewmodel`) serta kerangka rute navigasi layar menggunakan `Navigation Compose`.
 * **Komponen UI Global Reusable** ( `7cace82` ): Pembuatan komponen antarmuka standar yang dapat digunakan ulang di berbagai layar (`AppSearchBar`, `LoadingIndicator`, `EmptyState`, `ErrorView`, dan `ConfirmDeleteDialog`).
 * **Layar Autentikasi (Login & Register)** ( `f0a1f5b` ): Pembuatan halaman `LoginScreen` dan `RegisterScreen` beserta validasi input form dasar dan integrasi perpindahan rute navigasi.
+
+### 🗓️ Minggu 3 — Pertemuan 11 (2 Desember 2026)
+* **Model Autentikasi, Penyimpanan Token & Klien Retrofit** ( `433e282` ): Pembuatan DTO autentikasi (`AuthModels.kt`), penyimpanan sesi dan token JWT terenkripsi menggunakan `EncryptedSharedPreferences` (`TokenManager.kt`), konfigurasi antarmuka `ApiService` serta klien HTTP `RetrofitClient`, dan izin *cleartext traffic* pada `AndroidManifest.xml`.
+* **Repository & ViewModel Autentikasi** ( `686ccab` ): Implementasi `AuthRepository` untuk pemanggilan endpoint `/api/auth/login` dan `/api/auth/register` beserta parsing pesan galat JSON dari server, serta `AuthViewModel` untuk mengelola *state* pemuatan (*loading*) dan status sesi pengguna.
+* **Integrasi UI Autentikasi dengan REST API** ( `bf46029` ): Menghubungkan `LoginScreen`, `RegisterScreen`, dan `AppNavigation` dengan `AuthViewModel` sehingga proses registrasi, login, pengalihan rute berdasarkan peran (`INVESTOR`/`ADMIN`), dan *logout* terhubung langsung ke backend PostgreSQL.
