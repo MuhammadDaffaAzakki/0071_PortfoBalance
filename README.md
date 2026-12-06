@@ -3,10 +3,10 @@
 
 Proyek Tugas Akhir Mata Kuliah Pengembangan Aplikasi Mobile (2026) — Program Studi Teknologi Informasi, Universitas Muhammadiyah Yogyakarta (UMY).
 
-* **Nama:** Muhammad Daffa Azakki
-* **NIM:** 20240140071
-* **Tema:** Keuangan
-* **API Repository:** [0071_API_PortfoBalance](https://github.com/MuhammadDaffaAzakki/0071_API_PortfoBalance)
+- **Nama:** Muhammad Daffa Azakki
+- **NIM:** 20240140071
+- **Tema:** Keuangan
+- **API Repository:** [0071_API_PortfoBalance](https://github.com/MuhammadDaffaAzakki/0071_API_PortfoBalance)
 
 ---
 
@@ -14,12 +14,12 @@ Proyek Tugas Akhir Mata Kuliah Pengembangan Aplikasi Mobile (2026) — Program S
 PortfoBalance adalah aplikasi mobile Android berbasis **100% Jetpack Compose** dan arsitektur **MVVM** yang membantu investor ritel mencatat kepemilikan aset investasi lintas platform sekuritas secara terpusat serta menghitung selisih (*gap*) dan saran *rebalancing* portofolio secara mandiri.
 
 ## 2. Teknologi yang Digunakan
-* **Bahasa & UI:** Kotlin, 100% Jetpack Compose, Material Design 3
-* **Arsitektur & Navigasi:** MVVM (Model-View-ViewModel), Navigation Compose
-* **Jaringan & API:** Retrofit, Gson Converter, OkHttp Logging Interceptor
-* **Keamanan:** AndroidX Security Crypto (penyimpanan JWT terenkripsi)
-* **Backend & Database:** REST API (JWT & RBAC) + PostgreSQL (Cloud)
-* **External API:** Frankfurter API (kurs nilai tukar USD ke IDR)
+- **Bahasa & UI:** Kotlin, 100% Jetpack Compose, Material Design 3
+- **Arsitektur & Navigasi:** MVVM (Model-View-ViewModel), Navigation Compose
+- **Jaringan & API:** Retrofit, Gson Converter, OkHttp Interceptor & Authenticator (Auto-Refresh Token)
+- **Keamanan:** AndroidX Security Crypto (penyimpanan Access Token & Refresh Token JWT terenkripsi)
+- **Backend & Database:** REST API (JWT & RBAC) + PostgreSQL (Cloud)
+- **External API:** Frankfurter API (kurs nilai tukar USD ke IDR)
 
 ## 3. Cara Menjalankan Aplikasi
 1. Clone repositori ini:
@@ -28,7 +28,7 @@ PortfoBalance adalah aplikasi mobile Android berbasis **100% Jetpack Compose** d
    ```
 2. Buka folder proyek menggunakan **Android Studio**.
 3. Tunggu proses **Gradle Sync** selesai hingga seluruh *dependencies* terunduh.
-4. Jalankan aplikasi pada emulator Android (minimal Android 8.0 / API 26) atau perangkat fisik.
+4. Pastikan server backend **`0071_API_PortfoBalance`** berjalan di port `3000`, lalu jalankan aplikasi pada emulator Android (minimal Android 8.0 / API 26) atau perangkat fisik.
 
 ---
 
@@ -37,14 +37,21 @@ PortfoBalance adalah aplikasi mobile Android berbasis **100% Jetpack Compose** d
 Berikut adalah linimasa pengembangan proyek **PortfoBalance** yang direkonstruksi secara riil berdasarkan riwayat git commit:
 
 ### 🗓️ Minggu 1 — Pertemuan 9 (24 November 2026 - 25 November 2026)
-* **Inisialisasi & Setup Lingkungan** ( `ae120be`, `944b401`, `32f78c1` ): Initial commit repositori, inisialisasi proyek Android Jetpack Compose, penambahan izin jaringan internet (`INTERNET`), serta registrasi *dependencies* MVVM (`lifecycle-viewmodel-compose`), `navigation-compose`, Retrofit, dan `security-crypto`.
+- **Inisialisasi & Setup Lingkungan** ( `ae120be`, `944b401`, `32f78c1` ): Initial commit repositori, inisialisasi proyek Android Jetpack Compose, penambahan izin jaringan internet (`INTERNET`), serta registrasi *dependencies* MVVM (`lifecycle-viewmodel-compose`), `navigation-compose`, Retrofit, dan `security-crypto`.
 
 ### 🗓️ Minggu 2 — Pertemuan 10 (25 November 2026)
-* **Arsitektur MVVM & Navigasi** ( `704aaa2` ): Pembuatan struktur *package* MVVM (`data`, `repository`, `ui`, `viewmodel`) serta kerangka rute navigasi layar menggunakan `Navigation Compose`.
-* **Komponen UI Global Reusable** ( `7cace82` ): Pembuatan komponen antarmuka standar yang dapat digunakan ulang di berbagai layar (`AppSearchBar`, `LoadingIndicator`, `EmptyState`, `ErrorView`, dan `ConfirmDeleteDialog`).
-* **Layar Autentikasi (Login & Register)** ( `f0a1f5b` ): Pembuatan halaman `LoginScreen` dan `RegisterScreen` beserta validasi input form dasar dan integrasi perpindahan rute navigasi.
+- **Arsitektur MVVM & Navigasi** ( `704aaa2` ): Pembuatan struktur *package* MVVM (`data`, `repository`, `ui`, `viewmodel`) serta kerangka rute navigasi layar menggunakan `Navigation Compose`.
+- **Komponen UI Global Reusable** ( `7cace82` ): Pembuatan komponen antarmuka standar yang dapat digunakan ulang di berbagai layar (`AppSearchBar`, `LoadingIndicator`, `EmptyState`, `ErrorView`, dan `ConfirmDeleteDialog`).
+- **Layar Autentikasi (Login & Register)** ( `f0a1f5b` ): Pembuatan halaman `LoginScreen` dan `RegisterScreen` beserta validasi input form dasar dan integrasi perpindahan rute navigasi.
 
 ### 🗓️ Minggu 3 — Pertemuan 11 (2 Desember 2026)
-* **Model Autentikasi, Penyimpanan Token & Klien Retrofit** ( `433e282` ): Pembuatan DTO autentikasi (`AuthModels.kt`), penyimpanan sesi dan token JWT terenkripsi menggunakan `EncryptedSharedPreferences` (`TokenManager.kt`), konfigurasi antarmuka `ApiService` serta klien HTTP `RetrofitClient`, dan izin *cleartext traffic* pada `AndroidManifest.xml`.
-* **Repository & ViewModel Autentikasi** ( `686ccab` ): Implementasi `AuthRepository` untuk pemanggilan endpoint `/api/auth/login` dan `/api/auth/register` beserta parsing pesan galat JSON dari server, serta `AuthViewModel` untuk mengelola *state* pemuatan (*loading*) dan status sesi pengguna.
-* **Integrasi UI Autentikasi dengan REST API** ( `bf46029` ): Menghubungkan `LoginScreen`, `RegisterScreen`, dan `AppNavigation` dengan `AuthViewModel` sehingga proses registrasi, login, pengalihan rute berdasarkan peran (`INVESTOR`/`ADMIN`), dan *logout* terhubung langsung ke backend PostgreSQL.
+- **Model Autentikasi, Penyimpanan Token & Klien Retrofit** ( `433e282` ): Pembuatan DTO autentikasi (`AuthModels.kt`), penyimpanan sesi dan token JWT terenkripsi menggunakan `EncryptedSharedPreferences` (`TokenManager.kt`), konfigurasi antarmuka `ApiService` serta klien HTTP `RetrofitClient`, dan izin *cleartext traffic* pada `AndroidManifest.xml`.
+- **Repository & ViewModel Autentikasi** ( `686ccab` ): Implementasi `AuthRepository` untuk pemanggilan endpoint `/api/auth/login` dan `/api/auth/register` beserta parsing pesan galat JSON dari server, serta `AuthViewModel` untuk mengelola *state* pemuatan (*loading*) dan status sesi pengguna.
+- **Integrasi UI Autentikasi dengan REST API** ( `bf46029` ): Menghubungkan `LoginScreen`, `RegisterScreen`, dan `AppNavigation` dengan `AuthViewModel` sehingga proses registrasi, login, pengalihan rute berdasarkan peran (`INVESTOR`/`ADMIN`), dan *logout* terhubung langsung ke backend PostgreSQL.
+
+### 🗓️ Minggu 4 — Pertemuan 12 (9 Desember 2026)
+- **Refresh Token, Logout Server & Auto-Refresh OkHttp** ( `2d16df6` ): Pembaruan `TokenManager` terenkripsi untuk menyimpan pasangan *Access Token* dan *Refresh Token*, pencabutan sesi saat *logout* (`/api/auth/logout`), serta penambahan OkHttp `Authenticator` pada `RetrofitClient` untuk memperbarui *Access Token* otomatis saat menerima respons `401`.
+- **Model DTO & Endpoint API Wallets** ( `1df6df2` ): Pembuatan model `WalletDto`, `WalletRequest`, serta pendaftaran *endpoint* CRUDS `/api/wallets` (`GET`, `POST`, `PUT`, `DELETE`) pada `ApiService`.
+- **Lapisan Repository & ViewModel Wallets** ( `44a3edc` ): Implementasi `WalletRepository` dan `WalletViewModel` dengan manajemen *state* MVVM, pencarian *debounce* 300 ms (`REQ-22`), serta filter mata uang (`IDR`/`USD`).
+- **Antarmuka CRUDS Dompet Sekuritas** ( `c83f934` ): Pembuatan layar 100% Jetpack Compose `WalletsScreen` yang mencakup kartu ringkasan saldo, kolom pencarian, daftar dompet, dialog detail, form tambah/ubah dengan validasi, serta dialog konfirmasi hapus (`REQ-16`–`REQ-23`).
+- **Integrasi Navigasi & Dashboard Investor** ( `862daf6` ): Penghubungan rute `Screen.Wallets` ke `WalletsScreen` pada `AppNavigation` beserta pintasan akses dari Dashboard Investor.
