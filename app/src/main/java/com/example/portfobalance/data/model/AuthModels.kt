@@ -13,6 +13,10 @@ data class RegisterRequest(
     val password: String
 )
 
+data class RefreshTokenRequest(
+    @SerializedName("refresh_token") val refreshToken: String
+)
+
 data class UserDto(
     @SerializedName("user_id") val userId: Int,
     @SerializedName("full_name") val fullName: String,
@@ -20,15 +24,16 @@ data class UserDto(
     val role: String
 )
 
-data class LoginResponse(
+data class AuthResponse(
     val status: String,
     val message: String,
-    val token: String?,
-    val user: UserDto?
+    val token: String? = null,
+    @SerializedName("access_token") val accessToken: String? = null,
+    @SerializedName("refresh_token") val refreshToken: String? = null,
+    val user: UserDto? = null
 )
 
-data class RegisterResponse(
+data class BasicResponse(
     val status: String,
-    val message: String,
-    val data: UserDto?
+    val message: String
 )
