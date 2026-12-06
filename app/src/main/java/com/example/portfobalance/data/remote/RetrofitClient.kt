@@ -14,8 +14,8 @@ import java.util.concurrent.TimeUnit
 
 object RetrofitClient {
 
-    // 10.0.2.2 adalah alamat localhost laptop Windows saat diakses dari Emulator Android
-    private const val BASE_URL = "http://10.0.2.2:3000/"
+    // Menggunakan localhost dengan adb reverse agar stabil di emulator Windows
+    private const val BASE_URL = "http://localhost:3000/"
 
     @Volatile
     private var apiServiceInstance: ApiService? = null
