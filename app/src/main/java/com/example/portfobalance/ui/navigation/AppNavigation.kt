@@ -4,8 +4,11 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Button
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -18,6 +21,7 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import com.example.portfobalance.ui.screens.LoginScreen
 import com.example.portfobalance.ui.screens.RegisterScreen
+import com.example.portfobalance.ui.screens.WalletsScreen
 import com.example.portfobalance.viewmodel.AuthViewModel
 
 @Composable
@@ -93,7 +97,11 @@ fun AppNavigation(
         }
         composable(Screen.InvestorDashboard.route) {
             PlaceholderScreen(
-                title = "Dashboard Investor (Login Berhasil)",
+                title = "Dashboard Investor",
+                primaryActionLabel = "Kelola Dompet Sekuritas",
+                onPrimaryAction = {
+                    navController.navigate(Screen.Wallets.route)
+                },
                 onLogout = {
                     authViewModel.logout()
                     navController.navigate(Screen.Login.route) {
@@ -113,7 +121,11 @@ fun AppNavigation(
                 }
             )
         }
-        composable(Screen.Wallets.route) { PlaceholderScreen("Dompet Sekuritas") }
+        composable(Screen.Wallets.route) {
+            WalletsScreen(
+                onNavigateBack = { navController.popBackStack() }
+            )
+        }
         composable(Screen.Transactions.route) { PlaceholderScreen("Transaksi Investasi") }
         composable(Screen.Rebalancing.route) { PlaceholderScreen("Target Alokasi & Rebalancing") }
         composable(Screen.Watchlist.route) { PlaceholderScreen("Watchlist") }
@@ -128,17 +140,33 @@ fun AppNavigation(
 @Composable
 private fun PlaceholderScreen(
     title: String,
+    primaryActionLabel: String? = null,
+    onPrimaryAction: (() -> Unit)? = null,
     onLogout: (() -> Unit)? = null
 ) {
     Column(
-        modifier = Modifier.fillMaxSize(),
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(horizontal = 24.dp),
         verticalArrangement = Arrangement.Center,
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         Text(text = title)
-        if (onLogout != null) {
+        if (primaryActionLabel != null && onPrimaryAction != null) {
             Spacer(modifier = Modifier.height(16.dp))
-            Button(onClick = onLogout) {
+            Button(
+                onClick = onPrimaryAction,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Text(text = primaryActionLabel)
+            }
+        }
+        if (onLogout != null) {
+            Spacer(modifier = Modifier.height(12.dp))
+            OutlinedButton(
+                onClick = onLogout,
+                modifier = Modifier.fillMaxWidth()
+            ) {
                 Text(text = "Keluar (Logout)")
             }
         }
