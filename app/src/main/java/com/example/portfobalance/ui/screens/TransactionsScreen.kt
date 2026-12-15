@@ -1,6 +1,8 @@
 package com.example.portfobalance.ui.screens
 
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.PressInteraction
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -25,6 +27,7 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material.icons.filled.Clear
+import androidx.compose.material.icons.filled.DateRange
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Refresh
@@ -35,6 +38,8 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.DatePicker
+import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -54,6 +59,7 @@ import androidx.compose.material3.TabRow
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -78,6 +84,7 @@ import java.text.NumberFormat
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import java.util.TimeZone
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -687,6 +694,7 @@ private fun TransactionDetailDialog(
     )
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun TransactionFormDialog(
     existingTransaction: TransactionDto?,
@@ -766,6 +774,17 @@ private fun TransactionFormDialog(
     var dateText by remember {
         mutableStateOf(existingTransaction?.transactionDate?.take(10) ?: todayString)
     }
+    var showDatePicker by remember { mutableStateOf(false) }
+    val dateFieldInteractionSource = remember { MutableInteractionSource() }
+
+    LaunchedEffect(dateFieldInteractionSource) {
+        dateFieldInteractionSource.interactions.collect { interaction ->
+            if (interaction is PressInteraction.Release) {
+                showDatePicker = true
+            }
+        }
+    }
+
     var notesText by remember { mutableStateOf(existingTransaction?.notes ?: "") }
     var localError by remember { mutableStateOf<String?>(null) }
 
@@ -932,13 +951,21 @@ private fun TransactionFormDialog(
                     modifier = Modifier.fillMaxWidth()
                 )
 
+                // Pemilih Tanggal Transaksi (DatePickerDialog)
                 OutlinedTextField(
                     value = dateText,
-                    onValueChange = {
-                        dateText = it
-                        localError = null
+                    onValueChange = {},
+                    readOnly = true,
+                    label = { Text("Tanggal Transaksi") },
+                    trailingIcon = {
+                        IconButton(onClick = { showDatePicker = true }) {
+                            Icon(
+                                imageVector = Icons.Default.DateRange,
+                                contentDescription = "Pilih Tanggal Transaksi"
+                            )
+                        }
                     },
-                    label = { Text("Tanggal Transaksi (YYYY-MM-DD)") },
+                    interactionSource = dateFieldInteractionSource,
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
@@ -1036,6 +1063,53 @@ private fun TransactionFormDialog(
             }
         }
     )
+
+    if (showDatePicker) {
+        val datePickerState = rememberDatePickerState(
+            initialSelectedDateMillis = parseDateToUtcMillis(dateText)
+        )
+        DatePickerDialog(
+            onDismissRequest = { showDatePicker = false },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        datePickerState.selectedDateMillis?.let { millis ->
+                            dateText = formatUtcMillisToDate(millis)
+                            localError = null
+                        }
+                        showDatePicker = false
+                    }
+                ) {
+                    Text("Pilih")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showDatePicker = false }) {
+                    Text("Batal")
+                }
+            }
+        ) {
+            DatePicker(state = datePickerState)
+        }
+    }
+}
+
+private fun parseDateToUtcMillis(dateString: String): Long? {
+    return try {
+        val sdf = SimpleDateFormat("yyyy-MM-dd", Locale.US).apply {
+            timeZone = TimeZone.getTimeZone("UTC")
+        }
+        sdf.parse(dateString.take(10))?.time
+    } catch (e: Exception) {
+        null
+    }
+}
+
+private fun formatUtcMillisToDate(millis: Long): String {
+    val sdf = SimpleDateFormat("yyyy-MM-dd", Locale.US).apply {
+        timeZone = TimeZone.getTimeZone("UTC")
+    }
+    return sdf.format(Date(millis))
 }
 
 private fun formatTxMoney(amount: Double, currency: String): String {
