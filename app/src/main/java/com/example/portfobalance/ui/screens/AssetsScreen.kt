@@ -1,6 +1,8 @@
 package com.example.portfobalance.ui.screens
 
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.PressInteraction
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -38,7 +40,6 @@ import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FloatingActionButton
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -88,12 +89,12 @@ fun AssetsScreen(
 
     var selectedTab by remember { mutableIntStateOf(if (isAdmin) initialTab.coerceIn(0, 1) else 0) }
 
-    // State dialog Master Aset (Admin)
+    // State dialog Master Aset (Admin & Investor untuk aset kustomnya)
     var showAssetFormDialog by remember { mutableStateOf(false) }
     var editingAsset by remember { mutableStateOf<MasterAssetDto?>(null) }
     var deletingAsset by remember { mutableStateOf<MasterAssetDto?>(null) }
 
-    // State dialog Kategori Aset (Admin)
+    // State dialog Kategori Aset (Khusus Admin)
     var showCategoryFormDialog by remember { mutableStateOf(false) }
     var editingCategory by remember { mutableStateOf<AssetCategoryDto?>(null) }
     var deletingCategory by remember { mutableStateOf<AssetCategoryDto?>(null) }
@@ -104,7 +105,7 @@ fun AssetsScreen(
             viewModel.clearMessages()
         }
         uiState.errorMessage?.let { err ->
-            if (uiState.assets.isNotEmpty() || selectedTab == 1) {
+            if (uiState.assets.isNotEmpty() || selectedTab == 1 || showAssetFormDialog) {
                 snackbarHostState.showSnackbar(err)
                 viewModel.clearMessages()
             }
@@ -140,13 +141,16 @@ fun AssetsScreen(
         },
         snackbarHost = { SnackbarHost(hostState = snackbarHostState) },
         floatingActionButton = {
-            if (isAdmin) {
+            if (isAdmin || selectedTab == 0) {
                 FloatingActionButton(
                     onClick = {
                         if (selectedTab == 0) {
+                            if (uiState.categories.isEmpty()) {
+                                viewModel.loadCategories()
+                            }
                             editingAsset = null
                             showAssetFormDialog = true
-                        } else {
+                        } else if (isAdmin) {
                             editingCategory = null
                             showCategoryFormDialog = true
                         }
@@ -154,7 +158,11 @@ fun AssetsScreen(
                 ) {
                     Icon(
                         imageVector = Icons.Default.Add,
-                        contentDescription = if (selectedTab == 0) "Tambah Master Aset" else "Tambah Kategori"
+                        contentDescription = if (selectedTab == 0) {
+                            if (isAdmin) "Tambah Master Aset" else "Tambah Instrumen Kustom"
+                        } else {
+                            "Tambah Kategori"
+                        }
                     )
                 }
             }
@@ -196,6 +204,9 @@ fun AssetsScreen(
                     onRetry = viewModel::loadInitialData,
                     onAssetClick = viewModel::selectAsset,
                     onEditAsset = { asset ->
+                        if (uiState.categories.isEmpty()) {
+                            viewModel.loadCategories()
+                        }
                         editingAsset = asset
                         showAssetFormDialog = true
                     },
@@ -226,12 +237,14 @@ fun AssetsScreen(
         )
     }
 
-    // Dialog Form Tambah / Ubah Master Aset (Admin)
-    if (showAssetFormDialog && isAdmin) {
+    // Dialog Form Tambah / Ubah Master Aset (Admin Global & Investor Kustom)
+    if (showAssetFormDialog) {
         AssetFormDialog(
+            isAdmin = isAdmin,
             existingAsset = editingAsset,
             categories = uiState.categories,
             isSubmitting = uiState.isSubmitting,
+            onReloadCategories = { viewModel.loadCategories() },
             onDismiss = {
                 showAssetFormDialog = false
                 editingAsset = null
@@ -269,11 +282,11 @@ fun AssetsScreen(
         )
     }
 
-    // Dialog Konfirmasi Hapus Master Aset (Admin)
+    // Dialog Konfirmasi Hapus Master Aset
     deletingAsset?.let { asset ->
         AlertDialog(
             onDismissRequest = { deletingAsset = null },
-            title = { Text("Hapus Master Aset") },
+            title = { Text(if (isAdmin) "Hapus Master Aset" else "Hapus Instrumen Kustom") },
             text = {
                 Text("Yakin ingin menghapus instrumen ${asset.ticker} (${asset.assetName})? Aset yang sudah memiliki transaksi tidak dapat dihapus.")
             },
@@ -299,7 +312,7 @@ fun AssetsScreen(
         )
     }
 
-    // Dialog Form Tambah / Ubah Kategori Aset (Admin)
+    // Dialog Form Tambah / Ubah Kategori Aset (Khusus Admin)
     if (showCategoryFormDialog && isAdmin) {
         CategoryFormDialog(
             existingCategory = editingCategory,
@@ -324,7 +337,7 @@ fun AssetsScreen(
         )
     }
 
-    // Dialog Konfirmasi Hapus Kategori Aset (Admin)
+    // Dialog Konfirmasi Hapus Kategori Aset (Khusus Admin)
     deletingCategory?.let { category ->
         AlertDialog(
             onDismissRequest = { deletingCategory = null },
@@ -401,7 +414,6 @@ private fun MasterAssetsTabContent(
 
         Spacer(modifier = Modifier.height(8.dp))
 
-        // Filter Mata Uang & Kategori
         LazyRow(
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             modifier = Modifier.fillMaxWidth()
@@ -472,7 +484,7 @@ private fun MasterAssetsTabContent(
                         text = if (isAdmin) {
                             "Belum ada master aset.\nTekan tombol + untuk menambahkan instrumen."
                         } else {
-                            "Belum ada instrumen aset yang tersedia."
+                            "Belum ada instrumen aset.\nTekan tombol + untuk menambahkan ticker kustom Anda."
                         },
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -508,6 +520,9 @@ private fun MasterAssetCard(
     onEdit: () -> Unit,
     onDelete: () -> Unit
 ) {
+    val isCustomAsset = asset.createdBy != null
+    val canModify = if (isAdmin) !isCustomAsset else isCustomAsset
+
     Card(
         modifier = Modifier
             .fillMaxWidth()
@@ -541,6 +556,21 @@ private fun MasterAssetCard(
                             style = MaterialTheme.typography.labelSmall,
                             fontWeight = FontWeight.SemiBold
                         )
+                    }
+                    if (!isAdmin && isCustomAsset) {
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Surface(
+                            shape = RoundedCornerShape(6.dp),
+                            color = MaterialTheme.colorScheme.tertiaryContainer
+                        ) {
+                            Text(
+                                text = "Kustom",
+                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
+                                style = MaterialTheme.typography.labelSmall,
+                                fontWeight = FontWeight.SemiBold,
+                                color = MaterialTheme.colorScheme.onTertiaryContainer
+                            )
+                        }
                     }
                     if (!asset.isActive) {
                         Spacer(modifier = Modifier.width(6.dp))
@@ -576,15 +606,23 @@ private fun MasterAssetCard(
                 }
 
                 Spacer(modifier = Modifier.height(8.dp))
-                Text(
-                    text = "Harga Pasar: ${formatAssetPrice(asset.currentPrice, asset.currency)}",
-                    style = MaterialTheme.typography.titleSmall,
-                    fontWeight = FontWeight.SemiBold,
-                    color = MaterialTheme.colorScheme.primary
-                )
+                if (asset.currentPrice > 0.0) {
+                    Text(
+                        text = "Harga Pasar: ${formatAssetPrice(asset.currentPrice, asset.currency)}",
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.SemiBold,
+                        color = MaterialTheme.colorScheme.primary
+                    )
+                } else {
+                    Text(
+                        text = "Harga Pasar: Belum diatur (Acuan harga beli)",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
             }
 
-            if (isAdmin) {
+            if (canModify) {
                 Column(horizontalAlignment = Alignment.End) {
                     IconButton(onClick = onEdit) {
                         Icon(
@@ -697,8 +735,15 @@ private fun AssetDetailDialog(
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("Nama Aset: ${asset.assetName}")
                 Text("Kategori: ${asset.categoryName ?: "-"}")
+                Text("Sumber Katalog: ${if (asset.createdBy == null) "Global Sistem" else "Instrumen Kustom Anda"}")
                 Text("Mata Uang: ${asset.currency}")
-                Text("Harga Pasar Terkini: ${formatAssetPrice(asset.currentPrice, asset.currency)}")
+                Text(
+                    text = if (asset.currentPrice > 0.0) {
+                        "Harga Pasar Terkini: ${formatAssetPrice(asset.currentPrice, asset.currency)}"
+                    } else {
+                        "Harga Pasar Terkini: Belum diatur (Acuan harga beli)"
+                    }
+                )
                 Text("Status: ${if (asset.isActive) "Aktif" else "Nonaktif"}")
             }
         },
@@ -712,9 +757,11 @@ private fun AssetDetailDialog(
 
 @Composable
 private fun AssetFormDialog(
+    isAdmin: Boolean,
     existingAsset: MasterAssetDto?,
     categories: List<AssetCategoryDto>,
     isSubmitting: Boolean,
+    onReloadCategories: () -> Unit,
     onDismiss: () -> Unit,
     onSubmit: (
         categoryId: Int,
@@ -729,6 +776,24 @@ private fun AssetFormDialog(
         mutableStateOf(existingAsset?.categoryId ?: categories.firstOrNull()?.categoryId)
     }
     var categoryDropdownExpanded by remember { mutableStateOf(false) }
+    val categoryInteractionSource = remember { MutableInteractionSource() }
+
+    LaunchedEffect(categories) {
+        if (selectedCategoryId == null && categories.isNotEmpty()) {
+            selectedCategoryId = categories.first().categoryId
+        }
+    }
+
+    LaunchedEffect(categoryInteractionSource) {
+        categoryInteractionSource.interactions.collect { interaction ->
+            if (interaction is PressInteraction.Release) {
+                if (categories.isEmpty()) {
+                    onReloadCategories()
+                }
+                categoryDropdownExpanded = true
+            }
+        }
+    }
 
     var ticker by remember { mutableStateOf(existingAsset?.ticker ?: "") }
     var assetName by remember { mutableStateOf(existingAsset?.assetName ?: "") }
@@ -740,13 +805,20 @@ private fun AssetFormDialog(
     var localError by remember { mutableStateOf<String?>(null) }
 
     val selectedCategoryName = categories.find { it.categoryId == selectedCategoryId }?.categoryName
-        ?: "Pilih Kategori Aset"
+        ?: if (categories.isEmpty()) "Memuat kategori..." else "Pilih Kategori Aset"
+
+    val dialogTitle = when {
+        existingAsset == null && isAdmin -> "Tambah Master Aset Global"
+        existingAsset == null && !isAdmin -> "Tambah Instrumen Kustom"
+        existingAsset != null && isAdmin -> "Ubah Master Aset Global"
+        else -> "Ubah Instrumen Kustom"
+    }
 
     AlertDialog(
         onDismissRequest = onDismiss,
         title = {
             Text(
-                text = if (existingAsset == null) "Tambah Master Aset" else "Ubah Master Aset",
+                text = dialogTitle,
                 fontWeight = FontWeight.Bold
             )
         },
@@ -760,16 +832,20 @@ private fun AssetFormDialog(
                         readOnly = true,
                         label = { Text("Kategori Aset") },
                         trailingIcon = {
-                            IconButton(onClick = { categoryDropdownExpanded = true }) {
+                            IconButton(
+                                onClick = {
+                                    if (categories.isEmpty()) onReloadCategories()
+                                    categoryDropdownExpanded = true
+                                }
+                            ) {
                                 Icon(Icons.Default.ArrowDropDown, contentDescription = "Pilih Kategori")
                             }
                         },
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clickable { categoryDropdownExpanded = true }
+                        interactionSource = categoryInteractionSource,
+                        modifier = Modifier.fillMaxWidth()
                     )
                     DropdownMenu(
-                        expanded = categoryDropdownExpanded,
+                        expanded = categoryDropdownExpanded && categories.isNotEmpty(),
                         onDismissRequest = { categoryDropdownExpanded = false }
                     ) {
                         categories.forEach { category ->
@@ -784,13 +860,26 @@ private fun AssetFormDialog(
                     }
                 }
 
+                if (categories.isEmpty()) {
+                    TextButton(
+                        onClick = onReloadCategories,
+                        contentPadding = PaddingValues(horizontal = 4.dp, vertical = 0.dp)
+                    ) {
+                        Text(
+                            text = "Kategori belum muncul? Ketuk untuk muat ulang",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.error
+                        )
+                    }
+                }
+
                 OutlinedTextField(
                     value = ticker,
                     onValueChange = {
                         ticker = it.uppercase()
                         localError = null
                     },
-                    label = { Text("Kode Ticker (contoh: SPUS / BBCA)") },
+                    label = { Text("Kode Ticker (contoh: BBRI / NVDA)") },
                     singleLine = true,
                     keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Characters),
                     modifier = Modifier.fillMaxWidth()
@@ -802,7 +891,7 @@ private fun AssetFormDialog(
                         assetName = it
                         localError = null
                     },
-                    label = { Text("Nama Instrumen Investasi") },
+                    label = { Text("Nama Instrumen Investasi (contoh: Bank Rakyat Indonesia)") },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
@@ -830,22 +919,25 @@ private fun AssetFormDialog(
                         priceText = it
                         localError = null
                     },
-                    label = { Text("Harga Pasar Saat Ini ($currency)") },
+                    label = { Text("Harga Pasar Saat Ini ($currency) — Opsional") },
+                    placeholder = { Text("Kosongkan jika tidak ingin input manual") },
                     singleLine = true,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                     modifier = Modifier.fillMaxWidth()
                 )
 
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween
-                ) {
-                    Text("Status Instrumen Aktif")
-                    Switch(
-                        checked = isActive,
-                        onCheckedChange = { isActive = it }
-                    )
+                if (isAdmin) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Text("Status Instrumen Aktif")
+                        Switch(
+                            checked = isActive,
+                            onCheckedChange = { isActive = it }
+                        )
+                    }
                 }
 
                 if (localError != null) {
@@ -862,12 +954,18 @@ private fun AssetFormDialog(
                 enabled = !isSubmitting,
                 onClick = {
                     val catId = selectedCategoryId
-                    val parsedPrice = priceText.replace(",", ".").toDoubleOrNull()
+                    val cleanPriceText = priceText.trim()
+                    val parsedPrice = if (cleanPriceText.isEmpty()) {
+                        0.0
+                    } else {
+                        cleanPriceText.replace(",", ".").toDoubleOrNull()
+                    }
+
                     when {
                         catId == null -> localError = "Kategori aset wajib dipilih terlebih dahulu."
                         ticker.isBlank() -> localError = "Kode ticker wajib diisi."
                         assetName.isBlank() -> localError = "Nama instrumen wajib diisi."
-                        parsedPrice == null || parsedPrice < 0.0 -> localError = "Harga pasar harus berupa angka valid."
+                        parsedPrice == null || parsedPrice < 0.0 -> localError = "Harga pasar harus berupa angka valid (>= 0)."
                         else -> onSubmit(catId, ticker.trim(), assetName.trim(), currency, parsedPrice, isActive)
                     }
                 }

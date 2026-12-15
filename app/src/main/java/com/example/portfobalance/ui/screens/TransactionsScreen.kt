@@ -70,10 +70,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.example.portfobalance.data.model.AssetCategoryDto
 import com.example.portfobalance.data.model.HoldingDto
 import com.example.portfobalance.data.model.MasterAssetDto
 import com.example.portfobalance.data.model.TransactionDto
@@ -215,7 +217,18 @@ fun TransactionsScreen(
             existingTransaction = editingTransaction,
             wallets = uiState.wallets,
             assets = uiState.assets,
+            categories = uiState.categories,
             isSubmitting = uiState.isSubmitting,
+            onCreateCustomAsset = { categoryId, ticker, assetName, currency, currentPrice, onCreated ->
+                viewModel.createCustomAsset(
+                    categoryId = categoryId,
+                    ticker = ticker,
+                    assetName = assetName,
+                    currency = currency,
+                    currentPrice = currentPrice,
+                    onSuccess = onCreated
+                )
+            },
             onDismiss = {
                 showFormDialog = false
                 editingTransaction = null
@@ -563,8 +576,14 @@ private fun HoldingsTabContent(holdings: List<HoldingDto>) {
         contentPadding = PaddingValues(top = 12.dp, bottom = 84.dp)
     ) {
         items(holdings, key = { it.assetId }) { item ->
+            val hasMarketPrice = item.hasMarketPrice && item.currentPrice > 0.0
             val costBasis = item.totalUnits * item.averageBuyPrice
-            val unrealizedPnl = item.marketValue - costBasis
+            val displayValuation = if (hasMarketPrice) {
+                if (item.marketValue > 0.0) item.marketValue else item.totalUnits * item.currentPrice
+            } else {
+                costBasis
+            }
+            val unrealizedPnl = displayValuation - costBasis
 
             Card(
                 modifier = Modifier.fillMaxWidth(),
@@ -623,32 +642,61 @@ private fun HoldingsTabContent(holdings: List<HoldingDto>) {
                         style = MaterialTheme.typography.bodySmall
                     )
                     Text(
-                        text = "Harga Pasar Saat Ini: ${formatTxMoney(item.currentPrice, item.currency)}",
-                        style = MaterialTheme.typography.bodySmall
+                        text = if (hasMarketPrice) {
+                            "Harga Pasar Saat Ini: ${formatTxMoney(item.currentPrice, item.currency)}"
+                        } else {
+                            "Harga Pasar: Belum diatur (Acuan harga beli)"
+                        },
+                        style = MaterialTheme.typography.bodySmall,
+                        color = if (hasMarketPrice) {
+                            MaterialTheme.colorScheme.onSurface
+                        } else {
+                            MaterialTheme.colorScheme.onSurfaceVariant
+                        }
                     )
 
                     Spacer(modifier = Modifier.height(6.dp))
                     Row(
                         modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
                         Text(
-                            text = "Nilai Pasar: ${formatTxMoney(item.marketValue, item.currency)}",
+                            text = if (hasMarketPrice) {
+                                "Nilai Pasar: ${formatTxMoney(displayValuation, item.currency)}"
+                            } else {
+                                "Nilai Modal: ${formatTxMoney(displayValuation, item.currency)}"
+                            },
                             style = MaterialTheme.typography.titleSmall,
                             fontWeight = FontWeight.Bold,
                             color = MaterialTheme.colorScheme.primary
                         )
-                        val sign = if (unrealizedPnl >= 0) "+" else ""
-                        Text(
-                            text = "$sign${formatTxMoney(unrealizedPnl, item.currency)}",
-                            style = MaterialTheme.typography.labelLarge,
-                            fontWeight = FontWeight.SemiBold,
-                            color = if (unrealizedPnl >= 0) {
-                                MaterialTheme.colorScheme.primary
-                            } else {
-                                MaterialTheme.colorScheme.error
+
+                        if (hasMarketPrice) {
+                            val sign = if (unrealizedPnl >= 0) "+" else ""
+                            Text(
+                                text = "$sign${formatTxMoney(unrealizedPnl, item.currency)}",
+                                style = MaterialTheme.typography.labelLarge,
+                                fontWeight = FontWeight.SemiBold,
+                                color = if (unrealizedPnl >= 0) {
+                                    MaterialTheme.colorScheme.primary
+                                } else {
+                                    MaterialTheme.colorScheme.error
+                                }
+                            )
+                        } else {
+                            Surface(
+                                shape = RoundedCornerShape(6.dp),
+                                color = MaterialTheme.colorScheme.surfaceContainerHigh
+                            ) {
+                                Text(
+                                    text = "Acuan Modal",
+                                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
                             }
-                        )
+                        }
                     }
                 }
             }
@@ -700,7 +748,16 @@ private fun TransactionFormDialog(
     existingTransaction: TransactionDto?,
     wallets: List<WalletDto>,
     assets: List<MasterAssetDto>,
+    categories: List<AssetCategoryDto>,
     isSubmitting: Boolean,
+    onCreateCustomAsset: (
+        categoryId: Int,
+        ticker: String,
+        assetName: String,
+        currency: String,
+        currentPrice: Double,
+        onCreated: (MasterAssetDto) -> Unit
+    ) -> Unit,
     onDismiss: () -> Unit,
     onSubmit: (
         walletId: Int,
@@ -739,8 +796,9 @@ private fun TransactionFormDialog(
         )
     }
     var assetMenuExpanded by remember { mutableStateOf(false) }
+    var showQuickAssetDialog by remember { mutableStateOf(false) }
 
-    LaunchedEffect(selectedWalletId) {
+    LaunchedEffect(selectedWalletId, matchingAssets) {
         if (matchingAssets.none { it.assetId == selectedAssetId }) {
             selectedAssetId = matchingAssets.firstOrNull()?.assetId
         }
@@ -859,45 +917,63 @@ private fun TransactionFormDialog(
                 }
 
                 // Pemilih Master Aset (otomatis selaras dengan mata uang dompet)
-                Box(modifier = Modifier.fillMaxWidth()) {
-                    val assetLabel = selectedAsset?.let {
-                        "${it.ticker} — ${it.assetName} (${it.currency})"
-                    } ?: if (matchingAssets.isEmpty()) {
-                        "Tidak ada aset bermata uang $activeCurrency"
-                    } else {
-                        "Pilih Instrumen Aset"
+                Column(modifier = Modifier.fillMaxWidth()) {
+                    Box(modifier = Modifier.fillMaxWidth()) {
+                        val assetLabel = selectedAsset?.let {
+                            "${it.ticker} — ${it.assetName} (${it.currency})"
+                        } ?: if (matchingAssets.isEmpty()) {
+                            "Belum ada aset $activeCurrency"
+                        } else {
+                            "Pilih Instrumen Aset"
+                        }
+
+                        OutlinedTextField(
+                            value = assetLabel,
+                            onValueChange = {},
+                            readOnly = true,
+                            label = { Text("Instrumen Aset ($activeCurrency)") },
+                            trailingIcon = {
+                                IconButton(onClick = { assetMenuExpanded = true }) {
+                                    Icon(Icons.Default.ArrowDropDown, contentDescription = "Pilih Aset")
+                                }
+                            },
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable { assetMenuExpanded = true }
+                        )
+                        DropdownMenu(
+                            expanded = assetMenuExpanded,
+                            onDismissRequest = { assetMenuExpanded = false }
+                        ) {
+                            matchingAssets.forEach { asset ->
+                                DropdownMenuItem(
+                                    text = { Text("${asset.ticker} — ${asset.assetName}") },
+                                    onClick = {
+                                        selectedAssetId = asset.assetId
+                                        if (priceText.isBlank() && asset.currentPrice > 0.0) {
+                                            priceText = asset.currentPrice.toString()
+                                        }
+                                        assetMenuExpanded = false
+                                    }
+                                )
+                            }
+                        }
                     }
 
-                    OutlinedTextField(
-                        value = assetLabel,
-                        onValueChange = {},
-                        readOnly = true,
-                        label = { Text("Instrumen Aset ($activeCurrency)") },
-                        trailingIcon = {
-                            IconButton(onClick = { assetMenuExpanded = true }) {
-                                Icon(Icons.Default.ArrowDropDown, contentDescription = "Pilih Aset")
-                            }
-                        },
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clickable { assetMenuExpanded = true }
-                    )
-                    DropdownMenu(
-                        expanded = assetMenuExpanded,
-                        onDismissRequest = { assetMenuExpanded = false }
+                    TextButton(
+                        onClick = { showQuickAssetDialog = true },
+                        contentPadding = PaddingValues(horizontal = 4.dp, vertical = 0.dp)
                     ) {
-                        matchingAssets.forEach { asset ->
-                            DropdownMenuItem(
-                                text = { Text("${asset.ticker} — ${asset.assetName}") },
-                                onClick = {
-                                    selectedAssetId = asset.assetId
-                                    if (priceText.isBlank() && asset.currentPrice > 0.0) {
-                                        priceText = asset.currentPrice.toString()
-                                    }
-                                    assetMenuExpanded = false
-                                }
-                            )
-                        }
+                        Icon(
+                            imageVector = Icons.Default.Add,
+                            contentDescription = null,
+                            modifier = Modifier.size(16.dp)
+                        )
+                        Spacer(modifier = Modifier.width(4.dp))
+                        Text(
+                            text = "Ticker tidak ada? Tambah instrumen $activeCurrency",
+                            style = MaterialTheme.typography.labelMedium
+                        )
                     }
                 }
 
@@ -1064,6 +1140,24 @@ private fun TransactionFormDialog(
         }
     )
 
+    if (showQuickAssetDialog) {
+        QuickCustomAssetDialog(
+            defaultCurrency = activeCurrency,
+            categories = categories,
+            isSubmitting = isSubmitting,
+            onDismiss = { showQuickAssetDialog = false },
+            onSubmit = { catId, ticker, name, curr, price ->
+                onCreateCustomAsset(catId, ticker, name, curr, price) { createdAsset ->
+                    selectedAssetId = createdAsset.assetId
+                    if (createdAsset.currentPrice > 0.0) {
+                        priceText = createdAsset.currentPrice.toString()
+                    }
+                    showQuickAssetDialog = false
+                }
+            }
+        )
+    }
+
     if (showDatePicker) {
         val datePickerState = rememberDatePickerState(
             initialSelectedDateMillis = parseDateToUtcMillis(dateText)
@@ -1092,6 +1186,152 @@ private fun TransactionFormDialog(
             DatePicker(state = datePickerState)
         }
     }
+}
+
+@Composable
+private fun QuickCustomAssetDialog(
+    defaultCurrency: String,
+    categories: List<AssetCategoryDto>,
+    isSubmitting: Boolean,
+    onDismiss: () -> Unit,
+    onSubmit: (
+        categoryId: Int,
+        ticker: String,
+        assetName: String,
+        currency: String,
+        currentPrice: Double
+    ) -> Unit
+) {
+    var selectedCategoryId by remember { mutableStateOf(categories.firstOrNull()?.categoryId) }
+    var categoryExpanded by remember { mutableStateOf(false) }
+    var ticker by remember { mutableStateOf("") }
+    var assetName by remember { mutableStateOf("") }
+    var priceText by remember { mutableStateOf("") }
+    var localError by remember { mutableStateOf<String?>(null) }
+
+    val selectedCategoryName = categories.find { it.categoryId == selectedCategoryId }?.categoryName
+        ?: "Pilih Kategori Aset"
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = {
+            Text(
+                text = "Tambah Instrumen Kustom ($defaultCurrency)",
+                fontWeight = FontWeight.Bold
+            )
+        },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Box(modifier = Modifier.fillMaxWidth()) {
+                    OutlinedTextField(
+                        value = selectedCategoryName,
+                        onValueChange = {},
+                        readOnly = true,
+                        label = { Text("Kategori Aset") },
+                        trailingIcon = {
+                            IconButton(onClick = { categoryExpanded = true }) {
+                                Icon(Icons.Default.ArrowDropDown, contentDescription = "Pilih Kategori")
+                            }
+                        },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable { categoryExpanded = true }
+                    )
+                    DropdownMenu(
+                        expanded = categoryExpanded,
+                        onDismissRequest = { categoryExpanded = false }
+                    ) {
+                        categories.forEach { category ->
+                            DropdownMenuItem(
+                                text = { Text(category.categoryName) },
+                                onClick = {
+                                    selectedCategoryId = category.categoryId
+                                    categoryExpanded = false
+                                }
+                            )
+                        }
+                    }
+                }
+
+                OutlinedTextField(
+                    value = ticker,
+                    onValueChange = {
+                        ticker = it.uppercase()
+                        localError = null
+                    },
+                    label = { Text("Kode Ticker (misal: BBRI / TLKM)") },
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Characters),
+                    modifier = Modifier.fillMaxWidth()
+                )
+
+                OutlinedTextField(
+                    value = assetName,
+                    onValueChange = {
+                        assetName = it
+                        localError = null
+                    },
+                    label = { Text("Nama Instrumen") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+
+                OutlinedTextField(
+                    value = priceText,
+                    onValueChange = {
+                        priceText = it
+                        localError = null
+                    },
+                    label = { Text("Harga Pasar ($defaultCurrency) — Opsional") },
+                    placeholder = { Text("Kosongkan jika pakai harga beli") },
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                    modifier = Modifier.fillMaxWidth()
+                )
+
+                if (localError != null) {
+                    Text(
+                        text = localError!!,
+                        color = MaterialTheme.colorScheme.error,
+                        style = MaterialTheme.typography.bodySmall
+                    )
+                }
+            }
+        },
+        confirmButton = {
+            Button(
+                enabled = !isSubmitting,
+                onClick = {
+                    val catId = selectedCategoryId
+                    val cleanPrice = priceText.trim()
+                    val parsedPrice = if (cleanPrice.isEmpty()) {
+                        0.0
+                    } else {
+                        cleanPrice.replace(",", ".").toDoubleOrNull()
+                    }
+
+                    when {
+                        catId == null -> localError = "Kategori aset wajib dipilih."
+                        ticker.isBlank() -> localError = "Kode ticker wajib diisi."
+                        assetName.isBlank() -> localError = "Nama instrumen wajib diisi."
+                        parsedPrice == null || parsedPrice < 0.0 -> localError = "Harga pasar harus >= 0."
+                        else -> onSubmit(catId, ticker.trim(), assetName.trim(), defaultCurrency, parsedPrice)
+                    }
+                }
+            ) {
+                if (isSubmitting) {
+                    CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
+                } else {
+                    Text("Tambah")
+                }
+            }
+        },
+        dismissButton = {
+            OutlinedButton(onClick = onDismiss) {
+                Text("Batal")
+            }
+        }
+    )
 }
 
 private fun parseDateToUtcMillis(dateString: String): Long? {

@@ -39,6 +39,7 @@ data class MasterAssetDto(
     @SerializedName("currency") val currency: String,
     @SerializedName("current_price") val currentPrice: Double = 0.0,
     @SerializedName("is_active") val isActive: Boolean = true,
+    @SerializedName("created_by") val createdBy: Int? = null,
     @SerializedName("created_at") val createdAt: String? = null,
     @SerializedName("updated_at") val updatedAt: String? = null
 )
@@ -48,7 +49,7 @@ data class MasterAssetRequest(
     @SerializedName("ticker") val ticker: String,
     @SerializedName("asset_name") val assetName: String,
     @SerializedName("currency") val currency: String,
-    @SerializedName("current_price") val currentPrice: Double,
+    @SerializedName("current_price") val currentPrice: Double = 0.0,
     @SerializedName("is_active") val isActive: Boolean = true
 )
 

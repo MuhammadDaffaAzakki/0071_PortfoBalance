@@ -6,6 +6,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import com.example.portfobalance.data.model.AssetCategoryDto
 import com.example.portfobalance.data.model.HoldingDto
 import com.example.portfobalance.data.model.MasterAssetDto
 import com.example.portfobalance.data.model.TransactionDto
@@ -24,6 +25,7 @@ data class TransactionUiState(
     val holdings: List<HoldingDto> = emptyList(),
     val wallets: List<WalletDto> = emptyList(),
     val assets: List<MasterAssetDto> = emptyList(),
+    val categories: List<AssetCategoryDto> = emptyList(),
     val selectedTransaction: TransactionDto? = null,
     val searchQuery: String = "",
     val selectedType: String? = null,
@@ -63,6 +65,44 @@ class TransactionViewModel(application: Application) : AndroidViewModel(applicat
             }
             assetRepository.getAssets(query = null, categoryId = null, currency = null).onSuccess { list ->
                 uiState = uiState.copy(assets = list)
+            }
+            assetRepository.getCategories(query = null).onSuccess { list ->
+                uiState = uiState.copy(categories = list)
+            }
+        }
+    }
+
+    fun createCustomAsset(
+        categoryId: Int,
+        ticker: String,
+        assetName: String,
+        currency: String,
+        currentPrice: Double,
+        onSuccess: (MasterAssetDto) -> Unit
+    ) {
+        viewModelScope.launch {
+            uiState = uiState.copy(isSubmitting = true, errorMessage = null, successMessage = null)
+            val result = assetRepository.createAsset(
+                categoryId = categoryId,
+                ticker = ticker,
+                assetName = assetName,
+                currency = currency,
+                currentPrice = currentPrice,
+                isActive = true
+            )
+            result.onSuccess { created ->
+                uiState = uiState.copy(
+                    isSubmitting = false,
+                    assets = uiState.assets + created,
+                    successMessage = "Instrumen kustom ${created.ticker} berhasil ditambahkan."
+                )
+                loadReferenceData()
+                onSuccess(created)
+            }.onFailure { error ->
+                uiState = uiState.copy(
+                    isSubmitting = false,
+                    errorMessage = error.message
+                )
             }
         }
     }

@@ -53,6 +53,7 @@ data class HoldingDto(
     @SerializedName("asset_name") val assetName: String,
     @SerializedName("currency") val currency: String,
     @SerializedName("current_price") val currentPrice: Double = 0.0,
+    @SerializedName("has_market_price") val hasMarketPrice: Boolean = true,
     @SerializedName("category_id") val categoryId: Int? = null,
     @SerializedName("category_name") val categoryName: String? = null,
     @SerializedName("total_units") val totalUnits: Double = 0.0,
