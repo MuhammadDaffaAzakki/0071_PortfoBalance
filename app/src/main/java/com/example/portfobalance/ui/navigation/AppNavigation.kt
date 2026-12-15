@@ -8,19 +8,23 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Button
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
+import com.example.portfobalance.ui.screens.AssetsScreen
 import com.example.portfobalance.ui.screens.LoginScreen
 import com.example.portfobalance.ui.screens.RegisterScreen
+import com.example.portfobalance.ui.screens.TransactionsScreen
 import com.example.portfobalance.ui.screens.WalletsScreen
 import com.example.portfobalance.viewmodel.AuthViewModel
 
@@ -45,7 +49,10 @@ fun AppNavigation(
         navController = navController,
         startDestination = initialDestination
     ) {
-        composable(Screen.Splash.route) { PlaceholderScreen("Splash Screen") }
+        composable(Screen.Splash.route) {
+            DashboardMenuScreen(title = "Splash Screen")
+        }
+
         composable(Screen.Login.route) {
             LaunchedEffect(uiState.isLoginSuccess) {
                 if (uiState.isLoginSuccess) {
@@ -74,6 +81,7 @@ fun AppNavigation(
                 }
             )
         }
+
         composable(Screen.Register.route) {
             LaunchedEffect(uiState.isRegisterSuccess) {
                 if (uiState.isRegisterSuccess) {
@@ -95,13 +103,15 @@ fun AppNavigation(
                 }
             )
         }
+
         composable(Screen.InvestorDashboard.route) {
-            PlaceholderScreen(
-                title = "Dashboard Investor",
-                primaryActionLabel = "Kelola Dompet Sekuritas",
-                onPrimaryAction = {
-                    navController.navigate(Screen.Wallets.route)
-                },
+            DashboardMenuScreen(
+                title = "Dashboard Investor — PortfoBalance",
+                menuActions = listOf(
+                    "Kelola Dompet Sekuritas" to { navController.navigate(Screen.Wallets.route) },
+                    "Transaksi & Kepemilikan Aset" to { navController.navigate(Screen.Transactions.route) },
+                    "Katalog Instrumen Aset" to { navController.navigate(Screen.MasterAssets.route) }
+                ),
                 onLogout = {
                     authViewModel.logout()
                     navController.navigate(Screen.Login.route) {
@@ -110,9 +120,14 @@ fun AppNavigation(
                 }
             )
         }
+
         composable(Screen.AdminDashboard.route) {
-            PlaceholderScreen(
-                title = "Dashboard Admin (Login Berhasil)",
+            DashboardMenuScreen(
+                title = "Dashboard Administrator",
+                menuActions = listOf(
+                    "Kelola Master Aset" to { navController.navigate(Screen.MasterAssets.route) },
+                    "Kelola Kategori Aset" to { navController.navigate(Screen.AssetCategories.route) }
+                ),
                 onLogout = {
                     authViewModel.logout()
                     navController.navigate(Screen.Login.route) {
@@ -121,27 +136,57 @@ fun AppNavigation(
                 }
             )
         }
+
         composable(Screen.Wallets.route) {
             WalletsScreen(
                 onNavigateBack = { navController.popBackStack() }
             )
         }
-        composable(Screen.Transactions.route) { PlaceholderScreen("Transaksi Investasi") }
-        composable(Screen.Rebalancing.route) { PlaceholderScreen("Target Alokasi & Rebalancing") }
-        composable(Screen.Watchlist.route) { PlaceholderScreen("Watchlist") }
-        composable(Screen.Reports.route) { PlaceholderScreen("Ekspor Laporan") }
-        composable(Screen.ReportFiles.route) { PlaceholderScreen("File Laporan Lokal") }
-        composable(Screen.MasterAssets.route) { PlaceholderScreen("Kelola Master Aset") }
-        composable(Screen.AssetCategories.route) { PlaceholderScreen("Kelola Kategori Aset") }
-        composable(Screen.HelpProfile.route) { PlaceholderScreen("Bantuan & Profil") }
+
+        composable(Screen.Transactions.route) {
+            TransactionsScreen(
+                onNavigateBack = { navController.popBackStack() }
+            )
+        }
+
+        composable(Screen.MasterAssets.route) {
+            AssetsScreen(
+                isAdmin = authViewModel.getSavedRole() == "ADMIN",
+                initialTab = 0,
+                onNavigateBack = { navController.popBackStack() }
+            )
+        }
+
+        composable(Screen.AssetCategories.route) {
+            AssetsScreen(
+                isAdmin = authViewModel.getSavedRole() == "ADMIN",
+                initialTab = 1,
+                onNavigateBack = { navController.popBackStack() }
+            )
+        }
+
+        composable(Screen.Rebalancing.route) {
+            DashboardMenuScreen(title = "Target Alokasi & Rebalancing")
+        }
+        composable(Screen.Watchlist.route) {
+            DashboardMenuScreen(title = "Watchlist")
+        }
+        composable(Screen.Reports.route) {
+            DashboardMenuScreen(title = "Ekspor Laporan")
+        }
+        composable(Screen.ReportFiles.route) {
+            DashboardMenuScreen(title = "File Laporan Lokal")
+        }
+        composable(Screen.HelpProfile.route) {
+            DashboardMenuScreen(title = "Bantuan & Profil")
+        }
     }
 }
 
 @Composable
-private fun PlaceholderScreen(
+private fun DashboardMenuScreen(
     title: String,
-    primaryActionLabel: String? = null,
-    onPrimaryAction: (() -> Unit)? = null,
+    menuActions: List<Pair<String, () -> Unit>> = emptyList(),
     onLogout: (() -> Unit)? = null
 ) {
     Column(
@@ -151,18 +196,25 @@ private fun PlaceholderScreen(
         verticalArrangement = Arrangement.Center,
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        Text(text = title)
-        if (primaryActionLabel != null && onPrimaryAction != null) {
-            Spacer(modifier = Modifier.height(16.dp))
+        Text(
+            text = title,
+            style = MaterialTheme.typography.titleLarge,
+            fontWeight = FontWeight.Bold
+        )
+        Spacer(modifier = Modifier.height(20.dp))
+
+        menuActions.forEach { (label, action) ->
             Button(
-                onClick = onPrimaryAction,
+                onClick = action,
                 modifier = Modifier.fillMaxWidth()
             ) {
-                Text(text = primaryActionLabel)
+                Text(text = label)
             }
+            Spacer(modifier = Modifier.height(10.dp))
         }
+
         if (onLogout != null) {
-            Spacer(modifier = Modifier.height(12.dp))
+            Spacer(modifier = Modifier.height(10.dp))
             OutlinedButton(
                 onClick = onLogout,
                 modifier = Modifier.fillMaxWidth()
