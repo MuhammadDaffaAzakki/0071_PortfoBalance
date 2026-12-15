@@ -1,10 +1,20 @@
 package com.example.portfobalance.data.remote
 
+import com.example.portfobalance.data.model.AssetCategoryListResponse
+import com.example.portfobalance.data.model.AssetCategoryRequest
+import com.example.portfobalance.data.model.AssetCategorySingleResponse
 import com.example.portfobalance.data.model.AuthResponse
 import com.example.portfobalance.data.model.BasicResponse
+import com.example.portfobalance.data.model.HoldingListResponse
 import com.example.portfobalance.data.model.LoginRequest
+import com.example.portfobalance.data.model.MasterAssetListResponse
+import com.example.portfobalance.data.model.MasterAssetRequest
+import com.example.portfobalance.data.model.MasterAssetSingleResponse
 import com.example.portfobalance.data.model.RefreshTokenRequest
 import com.example.portfobalance.data.model.RegisterRequest
+import com.example.portfobalance.data.model.TransactionListResponse
+import com.example.portfobalance.data.model.TransactionRequest
+import com.example.portfobalance.data.model.TransactionSingleResponse
 import com.example.portfobalance.data.model.WalletListResponse
 import com.example.portfobalance.data.model.WalletRequest
 import com.example.portfobalance.data.model.WalletSingleResponse
@@ -54,4 +64,78 @@ interface ApiService {
 
     @DELETE("api/wallets/{id}")
     suspend fun deleteWallet(@Path("id") id: Int): Response<BasicResponse>
+
+    // Kategori Aset
+    @GET("api/asset-categories")
+    suspend fun getAssetCategories(
+        @Query("q") query: String? = null
+    ): Response<AssetCategoryListResponse>
+
+    @POST("api/asset-categories")
+    suspend fun createAssetCategory(
+        @Body request: AssetCategoryRequest
+    ): Response<AssetCategorySingleResponse>
+
+    @PUT("api/asset-categories/{id}")
+    suspend fun updateAssetCategory(
+        @Path("id") id: Int,
+        @Body request: AssetCategoryRequest
+    ): Response<AssetCategorySingleResponse>
+
+    @DELETE("api/asset-categories/{id}")
+    suspend fun deleteAssetCategory(@Path("id") id: Int): Response<BasicResponse>
+
+    // Master Aset
+    @GET("api/master-assets")
+    suspend fun getMasterAssets(
+        @Query("q") query: String? = null,
+        @Query("category_id") categoryId: Int? = null,
+        @Query("currency") currency: String? = null
+    ): Response<MasterAssetListResponse>
+
+    @GET("api/master-assets/{id}")
+    suspend fun getMasterAssetById(@Path("id") id: Int): Response<MasterAssetSingleResponse>
+
+    @POST("api/master-assets")
+    suspend fun createMasterAsset(
+        @Body request: MasterAssetRequest
+    ): Response<MasterAssetSingleResponse>
+
+    @PUT("api/master-assets/{id}")
+    suspend fun updateMasterAsset(
+        @Path("id") id: Int,
+        @Body request: MasterAssetRequest
+    ): Response<MasterAssetSingleResponse>
+
+    @DELETE("api/master-assets/{id}")
+    suspend fun deleteMasterAsset(@Path("id") id: Int): Response<BasicResponse>
+
+    // Transaksi Investasi & Kepemilikan (Holdings)
+    @GET("api/transactions")
+    suspend fun getTransactions(
+        @Query("q") query: String? = null,
+        @Query("type") type: String? = null,
+        @Query("wallet_id") walletId: Int? = null,
+        @Query("asset_id") assetId: Int? = null
+    ): Response<TransactionListResponse>
+
+    @GET("api/transactions/holdings")
+    suspend fun getPortfolioHoldings(): Response<HoldingListResponse>
+
+    @GET("api/transactions/{id}")
+    suspend fun getTransactionById(@Path("id") id: Int): Response<TransactionSingleResponse>
+
+    @POST("api/transactions")
+    suspend fun createTransaction(
+        @Body request: TransactionRequest
+    ): Response<TransactionSingleResponse>
+
+    @PUT("api/transactions/{id}")
+    suspend fun updateTransaction(
+        @Path("id") id: Int,
+        @Body request: TransactionRequest
+    ): Response<TransactionSingleResponse>
+
+    @DELETE("api/transactions/{id}")
+    suspend fun deleteTransaction(@Path("id") id: Int): Response<BasicResponse>
 }
