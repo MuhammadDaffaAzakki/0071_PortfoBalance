@@ -24,7 +24,7 @@ PortfoBalance adalah aplikasi mobile Android berbasis **100% Jetpack Compose** d
 ## 3. Cara Menjalankan Aplikasi
 1. Clone repositori ini:
    ```bash
-   git clone https://github.com/MuhammadDaffaAzakki/0071_PortfoBalance.git
+   git clone https://github.com/MuhammadDaffaAzakki/PortfoBalance.git
    ```
 2. Buka folder proyek menggunakan **Android Studio**.
 3. Tunggu proses **Gradle Sync** selesai hingga seluruh *dependencies* terunduh.
@@ -55,3 +55,10 @@ Berikut adalah linimasa pengembangan proyek **PortfoBalance** yang direkonstruks
 - **Lapisan Repository & ViewModel Wallets** ( `44a3edc` ): Implementasi `WalletRepository` dan `WalletViewModel` dengan manajemen *state* MVVM, pencarian *debounce* 300 ms (`REQ-22`), serta filter mata uang (`IDR`/`USD`).
 - **Antarmuka CRUDS Dompet Sekuritas** ( `c83f934` ): Pembuatan layar 100% Jetpack Compose `WalletsScreen` yang mencakup kartu ringkasan saldo, kolom pencarian, daftar dompet, dialog detail, form tambah/ubah dengan validasi, serta dialog konfirmasi hapus (`REQ-16`–`REQ-23`).
 - **Integrasi Navigasi & Dashboard Investor** ( `862daf6` ): Penghubungan rute `Screen.Wallets` ke `WalletsScreen` pada `AppNavigation` beserta pintasan akses dari Dashboard Investor.
+
+### 🗓️ Minggu 5 — Pertemuan 13 (16 Desember 2026)
+- **Konfigurasi Koneksi Lokal ADB Reverse** ( `3d910bd` ): Penyesuaian `BASE_URL` pada `RetrofitClient` menjadi `http://localhost:3000/api/` untuk mempermudah pengujian perangkat fisik maupun emulator melalui `adb reverse`.
+- **Model DTO & Endpoint API Master Aset dan Transaksi** ( `63554bc` ): Pembuatan model `AssetCategoryDto`, `MasterAssetDto` (mendukung pemisahan aset global dan kustom via `createdBy`), `TransactionDto`, `TransactionRequest`, serta `HoldingDto`, disertai pendaftaran endpoint `/api/asset-categories`, `/api/master-assets`, dan `/api/transactions` pada `ApiService`.
+- **Lapisan Repository & ViewModel Aset dan Transaksi** ( `6a5bff2` ): Implementasi `AssetRepository`, `AssetViewModel`, `TransactionRepository`, dan `TransactionViewModel` dengan pencarian *debounce* 300 ms, filter multi-kriteria (mata uang, kategori, jenis transaksi, dompet), serta pembuatan instrumen kustom secara cepat (*quick-add*).
+- **Antarmuka Katalog Hybrid Master Aset (`AssetsScreen`)** ( `a55a6fb` ): Pembuatan layar `AssetsScreen` berbasis RBAC—`ADMIN` mengelola kategori dan katalog aset global sistem, sementara `INVESTOR` menelusuri katalog global serta mengelola instrumen kustom pribadinya.
+- **Antarmuka Transaksi, Portofolio & Katalog Hybrid Investor (`TransactionsScreen`)** ( `3a62a82`, `de2ca73`, `a6d09d2` ): Pembuatan layar `TransactionsScreen` dengan dua tab (*Riwayat* dan *Kepemilikan*), form pencatatan transaksi (`BUY`, `SELL`, `DIVIDEND`) dilengkapi Material 3 `DatePickerDialog`, pintasan tambah instrumen kustom dengan harga pasar opsional, serta *fallback* valuasi acuan modal pada portofolio kepemilikan.
