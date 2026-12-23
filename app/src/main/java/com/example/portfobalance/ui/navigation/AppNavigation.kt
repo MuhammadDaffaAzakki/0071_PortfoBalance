@@ -23,9 +23,11 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import com.example.portfobalance.ui.screens.AssetsScreen
 import com.example.portfobalance.ui.screens.LoginScreen
+import com.example.portfobalance.ui.screens.RebalancingScreen
 import com.example.portfobalance.ui.screens.RegisterScreen
 import com.example.portfobalance.ui.screens.TransactionsScreen
 import com.example.portfobalance.ui.screens.WalletsScreen
+import com.example.portfobalance.ui.screens.WatchlistScreen
 import com.example.portfobalance.viewmodel.AuthViewModel
 
 @Composable
@@ -110,7 +112,9 @@ fun AppNavigation(
                 menuActions = listOf(
                     "Kelola Dompet Sekuritas" to { navController.navigate(Screen.Wallets.route) },
                     "Transaksi & Kepemilikan Aset" to { navController.navigate(Screen.Transactions.route) },
-                    "Katalog Instrumen Aset" to { navController.navigate(Screen.MasterAssets.route) }
+                    "Katalog Instrumen Aset" to { navController.navigate(Screen.MasterAssets.route) },
+                    "Target Alokasi & Rebalancing" to { navController.navigate(Screen.Rebalancing.route) },
+                    "Watchlist Aset" to { navController.navigate(Screen.Watchlist.route) }
                 ),
                 onLogout = {
                     authViewModel.logout()
@@ -166,10 +170,14 @@ fun AppNavigation(
         }
 
         composable(Screen.Rebalancing.route) {
-            DashboardMenuScreen(title = "Target Alokasi & Rebalancing")
+            RebalancingScreen(
+                onNavigateBack = { navController.popBackStack() }
+            )
         }
         composable(Screen.Watchlist.route) {
-            DashboardMenuScreen(title = "Watchlist")
+            WatchlistScreen(
+                onNavigateBack = { navController.popBackStack() }
+            )
         }
         composable(Screen.Reports.route) {
             DashboardMenuScreen(title = "Ekspor Laporan")

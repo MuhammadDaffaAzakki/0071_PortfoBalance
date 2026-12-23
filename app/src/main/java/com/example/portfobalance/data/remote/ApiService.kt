@@ -18,6 +18,13 @@ import com.example.portfobalance.data.model.TransactionSingleResponse
 import com.example.portfobalance.data.model.WalletListResponse
 import com.example.portfobalance.data.model.WalletRequest
 import com.example.portfobalance.data.model.WalletSingleResponse
+import com.example.portfobalance.data.model.ExchangeRateResponse
+import com.example.portfobalance.data.model.AllocationTargetListResponse
+import com.example.portfobalance.data.model.UpdateTargetsRequest
+import com.example.portfobalance.data.model.RebalancingSummaryResponse
+import com.example.portfobalance.data.model.WatchlistListResponse
+import com.example.portfobalance.data.model.WatchlistRequest
+import com.example.portfobalance.data.model.WatchlistSingleResponse
 import retrofit2.Call
 import retrofit2.Response
 import retrofit2.http.Body
@@ -138,4 +145,39 @@ interface ApiService {
 
     @DELETE("api/transactions/{id}")
     suspend fun deleteTransaction(@Path("id") id: Int): Response<BasicResponse>
+
+    // Rebalancing & Kurs Nilai Tukar
+    @GET("api/rebalancing/exchange-rate")
+    suspend fun getExchangeRate(): Response<ExchangeRateResponse>
+
+    @GET("api/rebalancing/targets")
+    suspend fun getAllocationTargets(): Response<AllocationTargetListResponse>
+
+    @PUT("api/rebalancing/targets")
+    suspend fun updateAllocationTargets(
+        @Body request: UpdateTargetsRequest
+    ): Response<AllocationTargetListResponse>
+
+    @GET("api/rebalancing/summary")
+    suspend fun getRebalancingSummary(): Response<RebalancingSummaryResponse>
+
+    // Watchlist Aset
+    @GET("api/watchlists")
+    suspend fun getWatchlists(
+        @Query("q") query: String? = null
+    ): Response<WatchlistListResponse>
+
+    @POST("api/watchlists")
+    suspend fun addWatchlist(
+        @Body request: WatchlistRequest
+    ): Response<WatchlistSingleResponse>
+
+    @PUT("api/watchlists/{id}")
+    suspend fun updateWatchlist(
+        @Path("id") id: Int,
+        @Body request: WatchlistRequest
+    ): Response<WatchlistSingleResponse>
+
+    @DELETE("api/watchlists/{id}")
+    suspend fun deleteWatchlist(@Path("id") id: Int): Response<BasicResponse>
 }
