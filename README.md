@@ -24,7 +24,7 @@ PortfoBalance adalah aplikasi mobile Android berbasis **100% Jetpack Compose** d
 ## 3. Cara Menjalankan Aplikasi
 1. Clone repositori ini:
    ```bash
-   git clone https://github.com/MuhammadDaffaAzakki/PortfoBalance.git
+   git clone https://github.com/MuhammadDaffaAzakki/0071_PortfoBalance.git
    ```
 2. Buka folder proyek menggunakan **Android Studio**.
 3. Tunggu proses **Gradle Sync** selesai hingga seluruh *dependencies* terunduh.
@@ -62,3 +62,10 @@ Berikut adalah linimasa pengembangan proyek **PortfoBalance** yang direkonstruks
 - **Lapisan Repository & ViewModel Aset dan Transaksi** ( `6a5bff2` ): Implementasi `AssetRepository`, `AssetViewModel`, `TransactionRepository`, dan `TransactionViewModel` dengan pencarian *debounce* 300 ms, filter multi-kriteria (mata uang, kategori, jenis transaksi, dompet), serta pembuatan instrumen kustom secara cepat (*quick-add*).
 - **Antarmuka Katalog Hybrid Master Aset (`AssetsScreen`)** ( `a55a6fb` ): Pembuatan layar `AssetsScreen` berbasis RBAC—`ADMIN` mengelola kategori dan katalog aset global sistem, sementara `INVESTOR` menelusuri katalog global serta mengelola instrumen kustom pribadinya.
 - **Antarmuka Transaksi, Portofolio & Katalog Hybrid Investor (`TransactionsScreen`)** ( `3a62a82`, `de2ca73`, `a6d09d2` ): Pembuatan layar `TransactionsScreen` dengan dua tab (*Riwayat* dan *Kepemilikan*), form pencatatan transaksi (`BUY`, `SELL`, `DIVIDEND`) dilengkapi Material 3 `DatePickerDialog`, pintasan tambah instrumen kustom dengan harga pasar opsional, serta *fallback* valuasi acuan modal pada portofolio kepemilikan.
+- **Dokumentasi Progress Minggu 5** ( `e129f34` ): Pembaruan catatan linimasa pengembangan Minggu ke-5 pada `README.md`.
+
+### 🗓️ Minggu 6 — Pertemuan 14 (23 Desember 2026)
+- **Model DTO, Repository, ViewModel & Endpoint API Minggu 6** ( `fb26b2f` ): Pembuatan model `RebalancingModels.kt` dan model *Watchlist*, lapisan `RebalancingRepository.kt`, `WatchlistRepository.kt`, `RebalancingViewModel.kt`, serta `WatchlistViewModel.kt`, disertai pembaruan `ApiService.kt` untuk *endpoint* `/api/rebalancing` dan `/api/watchlists`.
+- **Rebalancing Engine & Target Alokasi (`RebalancingScreen.kt`)** ( `fb26b2f` ): Implementasi layar yang menampilkan total nilai portofolio (`IDR`), kurs konversi `USD`–`IDR`, serta rekomendasi aksi per kategori (`BELI`, `JUAL`, `TAHAN`), dilengkapi dialog pengaturan target alokasi dengan indikator *live* total persentase (`XX% / 100%`) dan validasi *drift*.
+- **Watchlist Aset (`WatchlistScreen.kt`)** ( `fb26b2f` ): Implementasi layar pantauan instrumen dengan pencarian *debounce* 300 ms, kartu daftar pantauan (target harga beli, harga pasar terkini, dan catatan), serta dialog tambah/ubah *watchlist* dengan dropdown instrumen dan penanganan galat duplikat (`409 Conflict`).
+- **Integrasi Navigasi & Dashboard Investor** ( `fb26b2f` ): Penambahan rute navigasi `Screen.Rebalancing` dan `Screen.Watchlist` pada `AppNavigation.kt` serta tombol akses cepat pada Dashboard Investor.
