@@ -156,6 +156,7 @@ fun WatchlistScreen(
                 } else {
                     LazyColumn(
                         modifier = Modifier.fillMaxSize(),
+                        contentPadding = androidx.compose.foundation.layout.PaddingValues(bottom = 96.dp),
                         verticalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
                         items(uiState.watchlists) { item ->
@@ -165,9 +166,6 @@ fun WatchlistScreen(
                                 onEdit = { viewModel.openEditDialog(item) },
                                 onDelete = { deleteTargetItem = item }
                             )
-                        }
-                        item {
-                            Spacer(modifier = Modifier.height(80.dp))
                         }
                     }
                 }

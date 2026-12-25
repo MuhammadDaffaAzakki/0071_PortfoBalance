@@ -22,6 +22,7 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import com.example.portfobalance.ui.screens.AssetsScreen
+import com.example.portfobalance.ui.screens.InvestorDashboardScreen
 import com.example.portfobalance.ui.screens.LoginScreen
 import com.example.portfobalance.ui.screens.RebalancingScreen
 import com.example.portfobalance.ui.screens.RegisterScreen
@@ -107,15 +108,12 @@ fun AppNavigation(
         }
 
         composable(Screen.InvestorDashboard.route) {
-            DashboardMenuScreen(
-                title = "Dashboard Investor — PortfoBalance",
-                menuActions = listOf(
-                    "Kelola Dompet Sekuritas" to { navController.navigate(Screen.Wallets.route) },
-                    "Transaksi & Kepemilikan Aset" to { navController.navigate(Screen.Transactions.route) },
-                    "Katalog Instrumen Aset" to { navController.navigate(Screen.MasterAssets.route) },
-                    "Target Alokasi & Rebalancing" to { navController.navigate(Screen.Rebalancing.route) },
-                    "Watchlist Aset" to { navController.navigate(Screen.Watchlist.route) }
-                ),
+            InvestorDashboardScreen(
+                onNavigateWallets = { navController.navigate(Screen.Wallets.route) },
+                onNavigateTransactions = { navController.navigate(Screen.Transactions.route) },
+                onNavigateMasterAssets = { navController.navigate(Screen.MasterAssets.route) },
+                onNavigateRebalancing = { navController.navigate(Screen.Rebalancing.route) },
+                onNavigateWatchlist = { navController.navigate(Screen.Watchlist.route) },
                 onLogout = {
                     authViewModel.logout()
                     navController.navigate(Screen.Login.route) {

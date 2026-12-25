@@ -43,11 +43,12 @@ data class UpdateTargetsRequest(
 )
 
 data class RebalancingCategorySummaryDto(
-    @SerializedName("category_id") val categoryId: Int,
+    @SerializedName("category_id") val categoryId: Int?,
     @SerializedName("category_name") val categoryName: String,
     @SerializedName("actual_value_idr") val actualValueIdr: Double,
     @SerializedName("actual_percentage") val actualPercentage: Double,
     @SerializedName("target_percentage") val targetPercentage: Double,
+    @SerializedName("drift_tolerance") val driftTolerance: Double = 5.0,
     @SerializedName("drift_percentage") val driftPercentage: Double,
     @SerializedName("target_value_idr") val targetValueIdr: Double,
     @SerializedName("difference_idr") val differenceIdr: Double,
@@ -55,10 +56,16 @@ data class RebalancingCategorySummaryDto(
 )
 
 data class RebalancingSummaryDto(
-    @SerializedName("total_portfolio_idr") val totalPortfolioIdr: Double,
+    @SerializedName("total_portfolio_value_idr") val totalPortfolioValueIdr: Double,
     @SerializedName("exchange_rate") val exchangeRate: ExchangeRateDto?,
-    val categories: List<RebalancingCategorySummaryDto>
-)
+    @SerializedName("allocations") val allocations: List<RebalancingCategorySummaryDto> = emptyList(),
+    @SerializedName("total_target_percentage") val totalTargetPercentage: Double = 0.0,
+    @SerializedName("unallocated_percentage") val unallocatedPercentage: Double = 0.0,
+    @SerializedName("holdings_count") val holdingsCount: Int = 0
+) {
+    val totalPortfolioIdr: Double get() = totalPortfolioValueIdr
+    val categories: List<RebalancingCategorySummaryDto> get() = allocations
+}
 
 data class RebalancingSummaryResponse(
     val status: String,

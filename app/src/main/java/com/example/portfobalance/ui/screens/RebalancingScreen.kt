@@ -1,8 +1,10 @@
 package com.example.portfobalance.ui.screens
 
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -51,8 +53,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.portfobalance.data.model.AllocationTargetDto
@@ -133,13 +138,11 @@ fun RebalancingScreen(
                 val rate = uiState.exchangeRate
 
                 LazyColumn(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .padding(horizontal = 16.dp),
+                    modifier = Modifier.fillMaxSize(),
+                    contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 96.dp),
                     verticalArrangement = Arrangement.spacedBy(16.dp)
                 ) {
                     item {
-                        Spacer(modifier = Modifier.height(8.dp))
                         // Exchange Rate Card
                         Card(
                             modifier = Modifier.fillMaxWidth(),
@@ -206,7 +209,7 @@ fun RebalancingScreen(
                                 )
                                 Spacer(modifier = Modifier.height(4.dp))
                                 Text(
-                                    text = currencyFormat.format(summary?.totalPortfolioIdr ?: 0.0),
+                                    text = currencyFormat.format(summary?.totalPortfolioValueIdr ?: 0.0),
                                     style = MaterialTheme.typography.headlineMedium,
                                     fontWeight = FontWeight.Bold,
                                     color = MaterialTheme.colorScheme.onPrimaryContainer
@@ -222,6 +225,16 @@ fun RebalancingScreen(
                                     Text(text = "Atur Target Alokasi")
                                 }
                             }
+                        }
+                    }
+
+                    // Donut Chart Card (Canvas)
+                    if (summary != null && summary.totalPortfolioValueIdr > 0.0 && summary.categories.isNotEmpty()) {
+                        item {
+                            RebalancingDonutChart(
+                                categories = summary.categories,
+                                totalPortfolio = summary.totalPortfolioValueIdr
+                            )
                         }
                     }
 
@@ -248,10 +261,6 @@ fun RebalancingScreen(
                             RebalancingCategoryCard(cat = cat, currencyFormat = currencyFormat)
                         }
                     }
-
-                    item {
-                        Spacer(modifier = Modifier.height(24.dp))
-                    }
                 }
             }
 
@@ -265,6 +274,118 @@ fun RebalancingScreen(
                         viewModel.saveTargets(targets)
                     }
                 )
+            }
+        }
+    }
+}
+
+@Composable
+fun RebalancingDonutChart(
+    categories: List<RebalancingCategorySummaryDto>,
+    totalPortfolio: Double
+) {
+    if (totalPortfolio <= 0.0 || categories.isEmpty()) return
+
+    val colors = listOf(
+        Color(0xFF1976D2), // Blue
+        Color(0xFF388E3C), // Green
+        Color(0xFFF57C00), // Orange
+        Color(0xFF7B1FA2), // Purple
+        Color(0xFF0097A7), // Cyan
+        Color(0xFFE64A19), // Deep Orange
+        Color(0xFF5D4037)  // Brown
+    )
+
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(16.dp),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            Text(
+                text = "Komposisi Alokasi Aktual",
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.Bold
+            )
+            Spacer(modifier = Modifier.height(16.dp))
+
+            Box(
+                modifier = Modifier
+                    .width(180.dp)
+                    .height(180.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                Canvas(modifier = Modifier.fillMaxSize()) {
+                    var startAngle = -90f
+                    val strokeWidth = 36f
+
+                    categories.forEachIndexed { index, cat ->
+                        if (cat.actualPercentage > 0.0) {
+                            val sweepAngle = ((cat.actualPercentage / 100.0) * 360.0).toFloat()
+                            val color = colors[index % colors.size]
+                            drawArc(
+                                color = color,
+                                startAngle = startAngle,
+                                sweepAngle = sweepAngle,
+                                useCenter = false,
+                                style = Stroke(width = strokeWidth, cap = StrokeCap.Butt)
+                            )
+                            startAngle += sweepAngle
+                        }
+                    }
+                }
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Text(text = "Aktual", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(text = "Portofolio", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                }
+            }
+
+            Spacer(modifier = Modifier.height(16.dp))
+
+            Column(
+                modifier = Modifier.fillMaxWidth(),
+                verticalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                categories.forEachIndexed { index, cat ->
+                    if (cat.actualPercentage > 0.0) {
+                        val color = colors[index % colors.size]
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                modifier = Modifier.weight(1f)
+                            ) {
+                                Surface(
+                                    modifier = Modifier
+                                        .width(12.dp)
+                                        .height(12.dp),
+                                    shape = RoundedCornerShape(3.dp),
+                                    color = color
+                                ) {}
+                                Text(
+                                    text = cat.categoryName,
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text(
+                                text = "${String.format(Locale.getDefault(), "%.1f", cat.actualPercentage)}%",
+                                style = MaterialTheme.typography.bodyMedium,
+                                fontWeight = FontWeight.SemiBold
+                            )
+                        }
+                    }
+                }
             }
         }
     }
@@ -304,8 +425,12 @@ fun RebalancingCategoryCard(
                 Text(
                     text = cat.categoryName,
                     style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier.weight(1f),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
                 )
+                Spacer(modifier = Modifier.width(8.dp))
                 Surface(
                     color = actionColor.copy(alpha = 0.15f),
                     shape = RoundedCornerShape(6.dp)
