@@ -22,10 +22,13 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import com.example.portfobalance.ui.screens.AssetsScreen
+import com.example.portfobalance.ui.screens.HelpProfileScreen
 import com.example.portfobalance.ui.screens.InvestorDashboardScreen
 import com.example.portfobalance.ui.screens.LoginScreen
 import com.example.portfobalance.ui.screens.RebalancingScreen
 import com.example.portfobalance.ui.screens.RegisterScreen
+import com.example.portfobalance.ui.screens.ReportFilesScreen
+import com.example.portfobalance.ui.screens.ReportsScreen
 import com.example.portfobalance.ui.screens.TransactionsScreen
 import com.example.portfobalance.ui.screens.WalletsScreen
 import com.example.portfobalance.ui.screens.WatchlistScreen
@@ -114,6 +117,8 @@ fun AppNavigation(
                 onNavigateMasterAssets = { navController.navigate(Screen.MasterAssets.route) },
                 onNavigateRebalancing = { navController.navigate(Screen.Rebalancing.route) },
                 onNavigateWatchlist = { navController.navigate(Screen.Watchlist.route) },
+                onNavigateReports = { navController.navigate(Screen.Reports.route) },
+                onNavigateHelpProfile = { navController.navigate(Screen.HelpProfile.route) },
                 onLogout = {
                     authViewModel.logout()
                     navController.navigate(Screen.Login.route) {
@@ -128,7 +133,8 @@ fun AppNavigation(
                 title = "Dashboard Administrator",
                 menuActions = listOf(
                     "Kelola Master Aset" to { navController.navigate(Screen.MasterAssets.route) },
-                    "Kelola Kategori Aset" to { navController.navigate(Screen.AssetCategories.route) }
+                    "Kelola Kategori Aset" to { navController.navigate(Screen.AssetCategories.route) },
+                    "Bantuan & Profil" to { navController.navigate(Screen.HelpProfile.route) }
                 ),
                 onLogout = {
                     authViewModel.logout()
@@ -178,13 +184,25 @@ fun AppNavigation(
             )
         }
         composable(Screen.Reports.route) {
-            DashboardMenuScreen(title = "Ekspor Laporan")
+            ReportsScreen(
+                onNavigateBack = { navController.popBackStack() },
+                onNavigateToReportFiles = { navController.navigate(Screen.ReportFiles.route) }
+            )
         }
         composable(Screen.ReportFiles.route) {
-            DashboardMenuScreen(title = "File Laporan Lokal")
+            ReportFilesScreen(
+                onNavigateBack = { navController.popBackStack() }
+            )
         }
         composable(Screen.HelpProfile.route) {
-            DashboardMenuScreen(title = "Bantuan & Profil")
+            HelpProfileScreen(
+                onNavigateBack = { navController.popBackStack() },
+                onLogoutSuccess = {
+                    navController.navigate(Screen.Login.route) {
+                        popUpTo(0) { inclusive = true }
+                    }
+                }
+            )
         }
     }
 }

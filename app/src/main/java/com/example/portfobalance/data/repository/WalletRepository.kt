@@ -142,6 +142,16 @@ class WalletRepository(private val apiService: ApiService) {
         }
     }
 
+    suspend fun hasTransactions(walletId: Int): Boolean {
+        return try {
+            val response = apiService.getTransactions(walletId = walletId)
+            val body = response.body()
+            response.isSuccessful && body != null && body.data.isNotEmpty()
+        } catch (_: Exception) {
+            false
+        }
+    }
+
     private fun parseErrorMessage(errorJson: String?): String? {
         if (errorJson.isNullOrBlank()) return null
         return try {

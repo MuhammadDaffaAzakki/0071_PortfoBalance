@@ -46,6 +46,11 @@ fun RegisterScreen(
     var password by remember { mutableStateOf("") }
     var confirmPassword by remember { mutableStateOf("") }
     var passwordVisible by remember { mutableStateOf(false) }
+
+    var fullNameError by remember { mutableStateOf<String?>(null) }
+    var emailError by remember { mutableStateOf<String?>(null) }
+    var passwordError by remember { mutableStateOf<String?>(null) }
+    var confirmPasswordError by remember { mutableStateOf<String?>(null) }
     var localError by remember { mutableStateOf<String?>(null) }
 
     val displayedError = localError ?: serverError
@@ -79,46 +84,55 @@ fun RegisterScreen(
                 value = fullName,
                 onValueChange = {
                     fullName = it
+                    fullNameError = null
                     localError = null
                     onClearServerError()
                 },
-                label = { Text("Nama Lengkap") },
+                label = { Text("Nama Lengkap *") },
                 singleLine = true,
                 enabled = !isLoading,
+                isError = fullNameError != null,
+                supportingText = { fullNameError?.let { Text(it, color = MaterialTheme.colorScheme.error) } },
                 shape = RoundedCornerShape(12.dp),
                 modifier = Modifier.fillMaxWidth()
             )
 
-            Spacer(modifier = Modifier.height(14.dp))
+            Spacer(modifier = Modifier.height(6.dp))
 
             OutlinedTextField(
                 value = email,
                 onValueChange = {
                     email = it
+                    emailError = null
                     localError = null
                     onClearServerError()
                 },
-                label = { Text("Email") },
+                label = { Text("Email *") },
                 placeholder = { Text("contoh@email.com") },
                 singleLine = true,
                 enabled = !isLoading,
+                isError = emailError != null,
+                supportingText = { emailError?.let { Text(it, color = MaterialTheme.colorScheme.error) } },
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
                 shape = RoundedCornerShape(12.dp),
                 modifier = Modifier.fillMaxWidth()
             )
 
-            Spacer(modifier = Modifier.height(14.dp))
+            Spacer(modifier = Modifier.height(6.dp))
 
             OutlinedTextField(
                 value = password,
                 onValueChange = {
                     password = it
+                    passwordError = null
                     localError = null
                     onClearServerError()
                 },
-                label = { Text("Kata Sandi") },
+                label = { Text("Kata Sandi *") },
                 singleLine = true,
                 enabled = !isLoading,
+                isError = passwordError != null,
+                supportingText = { passwordError?.let { Text(it, color = MaterialTheme.colorScheme.error) } },
                 visualTransformation = if (passwordVisible) {
                     VisualTransformation.None
                 } else {
@@ -137,18 +151,21 @@ fun RegisterScreen(
                 modifier = Modifier.fillMaxWidth()
             )
 
-            Spacer(modifier = Modifier.height(14.dp))
+            Spacer(modifier = Modifier.height(6.dp))
 
             OutlinedTextField(
                 value = confirmPassword,
                 onValueChange = {
                     confirmPassword = it
+                    confirmPasswordError = null
                     localError = null
                     onClearServerError()
                 },
-                label = { Text("Konfirmasi Kata Sandi") },
+                label = { Text("Konfirmasi Kata Sandi *") },
                 singleLine = true,
                 enabled = !isLoading,
+                isError = confirmPasswordError != null,
+                supportingText = { confirmPasswordError?.let { Text(it, color = MaterialTheme.colorScheme.error) } },
                 visualTransformation = if (passwordVisible) {
                     VisualTransformation.None
                 } else {
@@ -173,22 +190,35 @@ fun RegisterScreen(
 
             Button(
                 onClick = {
-                    when {
-                        fullName.isBlank() || email.isBlank() || password.isBlank() || confirmPassword.isBlank() -> {
-                            localError = "Semua kolom wajib diisi."
-                        }
-                        !Patterns.EMAIL_ADDRESS.matcher(email.trim()).matches() -> {
-                            localError = "Format email tidak valid."
-                        }
-                        password.length < 6 -> {
-                            localError = "Kata sandi minimal 6 karakter."
-                        }
-                        password != confirmPassword -> {
-                            localError = "Konfirmasi kata sandi tidak cocok."
-                        }
-                        else -> {
-                            onRegisterSubmit(fullName.trim(), email.trim(), password)
-                        }
+                    var hasError = false
+                    if (fullName.isBlank()) {
+                        fullNameError = "Nama lengkap wajib diisi."
+                        hasError = true
+                    }
+                    if (email.isBlank()) {
+                        emailError = "Email wajib diisi."
+                        hasError = true
+                    } else if (!Patterns.EMAIL_ADDRESS.matcher(email.trim()).matches()) {
+                        emailError = "Format email tidak valid."
+                        hasError = true
+                    }
+                    if (password.isBlank()) {
+                        passwordError = "Kata sandi wajib diisi."
+                        hasError = true
+                    } else if (password.length < 8 || !password.any { it.isLetter() } || !password.any { it.isDigit() }) {
+                        passwordError = "Minimal 8 karakter serta wajib mengandung huruf dan angka."
+                        hasError = true
+                    }
+                    if (confirmPassword.isBlank()) {
+                        confirmPasswordError = "Konfirmasi kata sandi wajib diisi."
+                        hasError = true
+                    } else if (password != confirmPassword) {
+                        confirmPasswordError = "Konfirmasi kata sandi tidak cocok."
+                        hasError = true
+                    }
+
+                    if (!hasError) {
+                        onRegisterSubmit(fullName.trim(), email.trim(), password)
                     }
                 },
                 enabled = !isLoading,

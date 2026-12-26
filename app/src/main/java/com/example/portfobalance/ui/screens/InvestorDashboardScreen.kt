@@ -13,6 +13,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.HelpOutline
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
@@ -26,6 +27,7 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -48,6 +50,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.text.NumberFormat
+import java.text.SimpleDateFormat
 import java.util.Locale
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -58,6 +61,8 @@ fun InvestorDashboardScreen(
     onNavigateMasterAssets: () -> Unit,
     onNavigateRebalancing: () -> Unit,
     onNavigateWatchlist: () -> Unit,
+    onNavigateReports: () -> Unit,
+    onNavigateHelpProfile: () -> Unit,
     onLogout: () -> Unit
 ) {
     val context = LocalContext.current
@@ -115,6 +120,9 @@ fun InvestorDashboardScreen(
                     IconButton(onClick = { loadDashboardData() }) {
                         Icon(imageVector = Icons.Default.Refresh, contentDescription = "Segarkan")
                     }
+                    IconButton(onClick = onNavigateHelpProfile) {
+                        Icon(imageVector = Icons.Default.HelpOutline, contentDescription = "Bantuan & Profil")
+                    }
                 }
             )
         }
@@ -165,15 +173,21 @@ fun InvestorDashboardScreen(
                     Spacer(modifier = Modifier.height(12.dp))
 
                     Text(
-                        text = "Total Nilai Aset",
+                        text = "Total Nilai Portofolio",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.8f)
                     )
                     Text(
-                        text = currencyFormat.format(summary?.totalPortfolioValueIdr ?: 0.0),
+                        text = currencyFormat.format(if ((summary?.totalPortfolioIdr ?: 0.0) > 0.0) summary!!.totalPortfolioIdr else summary?.totalPortfolioValueIdr ?: 0.0),
                         style = MaterialTheme.typography.headlineMedium,
                         fontWeight = FontWeight.Bold,
                         color = MaterialTheme.colorScheme.onPrimaryContainer
+                    )
+                    Spacer(modifier = Modifier.height(2.dp))
+                    Text(
+                        text = "Kas: ${currencyFormat.format(summary?.totalCashIdr ?: 0.0)} • Aset: ${currencyFormat.format(summary?.totalAssetsIdr ?: 0.0)}",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.9f)
                     )
 
                     Spacer(modifier = Modifier.height(12.dp))
@@ -184,22 +198,33 @@ fun InvestorDashboardScreen(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         val rateVal = summary?.exchangeRate?.rate ?: 15500.0
-                        Text(
-                            text = "Kurs: 1 USD = ${currencyFormat.format(rateVal)}",
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onPrimaryContainer
-                        )
-                        if (summary?.exchangeRate?.isFallback == true) {
-                            Surface(
-                                color = MaterialTheme.colorScheme.errorContainer,
-                                shape = RoundedCornerShape(4.dp)
-                            ) {
+                        val rawDate = summary?.exchangeRate?.date ?: "-"
+                        val formattedDate = try {
+                            val parser = SimpleDateFormat("yyyy-MM-dd", Locale.US)
+                            val formatter = SimpleDateFormat("dd/MM/yyyy", Locale.US)
+                            val d = parser.parse(rawDate.take(10))
+                            if (d != null) formatter.format(d) else rawDate
+                        } catch (_: Exception) {
+                            rawDate
+                        }
+
+                        Column {
+                            Text(
+                                text = "Kurs: 1 USD = ${currencyFormat.format(rateVal)} ($formattedDate)",
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onPrimaryContainer
+                            )
+                            if (summary?.exchangeRate?.isFallback == true) {
                                 Text(
-                                    text = "Fallback",
+                                    text = "kurs terakhir (offline/fallback)",
                                     style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.onErrorContainer,
-                                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                    color = MaterialTheme.colorScheme.error
                                 )
+                            }
+                        }
+                        if (summary?.exchangeRate?.isFallback == true || errorMessage != null) {
+                            TextButton(onClick = loadDashboardData) {
+                                Text("Coba Lagi", color = MaterialTheme.colorScheme.onPrimaryContainer)
                             }
                         }
                     }
@@ -252,6 +277,12 @@ fun InvestorDashboardScreen(
             }
             Button(onClick = onNavigateWatchlist, modifier = Modifier.fillMaxWidth()) {
                 Text(text = "Watchlist Aset")
+            }
+            Button(onClick = onNavigateReports, modifier = Modifier.fillMaxWidth()) {
+                Text(text = "Laporan & File Lokal")
+            }
+            Button(onClick = onNavigateHelpProfile, modifier = Modifier.fillMaxWidth()) {
+                Text(text = "Bantuan & Profil")
             }
 
             Spacer(modifier = Modifier.height(10.dp))

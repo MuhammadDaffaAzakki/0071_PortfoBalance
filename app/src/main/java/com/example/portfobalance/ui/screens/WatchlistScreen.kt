@@ -17,7 +17,9 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Add
@@ -58,6 +60,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.portfobalance.data.model.MasterAssetDto
+import com.example.portfobalance.ui.components.CurrencyAmountVisualTransformation
 import com.example.portfobalance.data.model.WatchlistDto
 import com.example.portfobalance.ui.components.AppSearchBar
 import com.example.portfobalance.ui.components.EmptyState
@@ -82,12 +85,14 @@ fun WatchlistScreen(
     }
 
     LaunchedEffect(uiState.errorMessage, uiState.successMessage) {
-        uiState.errorMessage?.let {
-            snackbarHostState.showSnackbar(it)
-            viewModel.clearMessages()
+        uiState.errorMessage?.let { err ->
+            if (!uiState.showAddDialog && uiState.editingItem == null && uiState.watchlists.isNotEmpty()) {
+                snackbarHostState.showSnackbar(err)
+                viewModel.clearMessages()
+            }
         }
-        uiState.successMessage?.let {
-            snackbarHostState.showSnackbar(it)
+        uiState.successMessage?.let { msg ->
+            snackbarHostState.showSnackbar(msg)
             viewModel.clearMessages()
         }
     }
@@ -156,7 +161,7 @@ fun WatchlistScreen(
                 } else {
                     LazyColumn(
                         modifier = Modifier.fillMaxSize(),
-                        contentPadding = androidx.compose.foundation.layout.PaddingValues(bottom = 96.dp),
+                        contentPadding = androidx.compose.foundation.layout.PaddingValues(bottom = 104.dp),
                         verticalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
                         items(uiState.watchlists) { item ->
@@ -176,8 +181,14 @@ fun WatchlistScreen(
                 AddWatchlistDialog(
                     masterAssets = uiState.masterAssets,
                     isSubmitting = uiState.isSubmitting,
-                    onDismiss = { viewModel.closeAddDialog() },
+                    serverError = uiState.errorMessage,
+                    onClearServerError = { viewModel.clearMessages() },
+                    onDismiss = {
+                        viewModel.clearMessages()
+                        viewModel.closeAddDialog()
+                    },
                     onAdd = { assetId: Int, targetPrice, notes ->
+                        viewModel.clearMessages()
                         viewModel.addToWatchlist(assetId, targetPrice, notes)
                     }
                 )
@@ -188,8 +199,14 @@ fun WatchlistScreen(
                 EditWatchlistDialog(
                     item = uiState.editingItem!!,
                     isSubmitting = uiState.isSubmitting,
-                    onDismiss = { viewModel.closeEditDialog() },
+                    serverError = uiState.errorMessage,
+                    onClearServerError = { viewModel.clearMessages() },
+                    onDismiss = {
+                        viewModel.clearMessages()
+                        viewModel.closeEditDialog()
+                    },
                     onUpdate = { targetPrice, notes ->
+                        viewModel.clearMessages()
                         viewModel.updateWatchlistItem(uiState.editingItem!!.watchlistId, targetPrice, notes)
                     }
                 )
@@ -200,7 +217,7 @@ fun WatchlistScreen(
                 AlertDialog(
                     onDismissRequest = { deleteTargetItem = null },
                     title = { Text(text = "Hapus dari Watchlist") },
-                    text = { Text(text = "Apakah Anda yakin ingin menghapus ${deleteTargetItem?.tickerSymbol} dari daftar pantauan?") },
+                    text = { Text(text = "Apakah Anda yakin ingin menghapus ${deleteTargetItem?.effectiveTicker} dari daftar pantauan?") },
                     confirmButton = {
                         Button(
                             onClick = {
@@ -247,7 +264,7 @@ fun WatchlistCard(
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(
-                        text = item.tickerSymbol,
+                        text = item.effectiveTicker,
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.Bold,
                         color = MaterialTheme.colorScheme.primary
@@ -257,7 +274,7 @@ fun WatchlistCard(
                         shape = RoundedCornerShape(4.dp)
                     ) {
                         Text(
-                            text = item.currency,
+                            text = item.effectiveCurrency,
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onSecondaryContainer,
                             modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
@@ -289,13 +306,13 @@ fun WatchlistCard(
             }
 
             Text(
-                text = item.assetName,
+                text = item.effectiveAssetName,
                 style = MaterialTheme.typography.bodyLarge,
                 fontWeight = FontWeight.Medium
             )
             if (!item.categoryName.isNullOrBlank()) {
                 Text(
-                    text = item.categoryName!!,
+                    text = item.categoryName.orEmpty(),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -309,20 +326,21 @@ fun WatchlistCard(
             ) {
                 Column {
                     Text(text = "Harga Pasar", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    val priceStr = if (item.currentPrice > 0) currencyFormat.format(item.currentPrice) else "Belum diatur"
+                    val priceStr = if (item.effectiveCurrentPrice > 0) currencyFormat.format(item.effectiveCurrentPrice) else "Belum diatur"
                     Text(text = priceStr, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
                 }
                 Column(horizontalAlignment = Alignment.End) {
                     Text(text = "Target Harga Beli", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    val targetStr = if (item.targetPrice != null && item.targetPrice > 0) currencyFormat.format(item.targetPrice) else "-"
+                    val targetPrice = item.effectiveTargetPrice
+                    val targetStr = if (targetPrice != null && targetPrice > 0) currencyFormat.format(targetPrice) else "-"
                     Text(text = targetStr, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.secondary)
                 }
             }
 
-            if (!item.notes.isNullOrBlank()) {
+            if (!item.effectiveNotes.isNullOrBlank()) {
                 Spacer(modifier = Modifier.height(8.dp))
                 Text(
-                    text = "Catatan: ${item.notes}",
+                    text = "Catatan: ${item.effectiveNotes}",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -335,6 +353,8 @@ fun WatchlistCard(
 fun AddWatchlistDialog(
     masterAssets: List<MasterAssetDto>,
     isSubmitting: Boolean,
+    serverError: String?,
+    onClearServerError: () -> Unit,
     onDismiss: () -> Unit,
     onAdd: (Int, Double?, String?) -> Unit
 ) {
@@ -343,6 +363,15 @@ fun AddWatchlistDialog(
     var notes by remember { mutableStateOf("") }
     var expanded by remember { mutableStateOf(false) }
     var localError by remember { mutableStateOf<String?>(null) }
+
+    val scrollState = rememberScrollState()
+    val displayedError = localError ?: serverError
+
+    LaunchedEffect(displayedError) {
+        if (displayedError != null) {
+            scrollState.animateScrollTo(0)
+        }
+    }
 
     val interactionSource = remember { MutableInteractionSource() }
     LaunchedEffect(interactionSource) {
@@ -354,21 +383,43 @@ fun AddWatchlistDialog(
     }
 
     AlertDialog(
-        onDismissRequest = onDismiss,
+        onDismissRequest = {
+            onClearServerError()
+            onDismiss()
+        },
         title = { Text(text = "Tambah Aset ke Watchlist") },
         text = {
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .verticalScroll(rememberScrollState()),
+                    .verticalScroll(scrollState),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                if (localError != null) {
-                    Text(
-                        text = localError!!,
-                        color = MaterialTheme.colorScheme.error,
-                        style = MaterialTheme.typography.bodySmall
-                    )
+                if (displayedError != null) {
+                    Surface(
+                        color = MaterialTheme.colorScheme.errorContainer,
+                        shape = RoundedCornerShape(8.dp),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(10.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Warning,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.error,
+                                modifier = Modifier.size(20.dp)
+                            )
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text(
+                                text = displayedError,
+                                color = MaterialTheme.colorScheme.onErrorContainer,
+                                style = MaterialTheme.typography.bodySmall,
+                                fontWeight = FontWeight.Medium
+                            )
+                        }
+                    }
                 }
 
                 Box(modifier = Modifier.fillMaxWidth()) {
@@ -406,6 +457,7 @@ fun AddWatchlistDialog(
                                         selectedAsset = asset
                                         expanded = false
                                         localError = null
+                                        onClearServerError()
                                     }
                                 )
                             }
@@ -415,8 +467,13 @@ fun AddWatchlistDialog(
 
                 OutlinedTextField(
                     value = targetPriceStr,
-                    onValueChange = { targetPriceStr = it },
-                    label = { Text("Target Harga Beli (Opsional)") },
+                    onValueChange = {
+                        targetPriceStr = CurrencyAmountVisualTransformation.cleanInput(it)
+                        localError = null
+                        onClearServerError()
+                    },
+                    visualTransformation = CurrencyAmountVisualTransformation(),
+                    label = { Text("Target Harga Beli *") },
                     placeholder = { Text("Contoh: 10000") },
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                     modifier = Modifier.fillMaxWidth(),
@@ -425,9 +482,14 @@ fun AddWatchlistDialog(
 
                 OutlinedTextField(
                     value = notes,
-                    onValueChange = { notes = it },
-                    label = { Text("Catatan (Opsional)") },
+                    onValueChange = {
+                        if (it.length <= 1000) notes = it
+                        localError = null
+                        onClearServerError()
+                    },
+                    label = { Text("Catatan Analisis (Opsional)") },
                     placeholder = { Text("Catatan pantauan...") },
+                    supportingText = { Text("${notes.length}/1000") },
                     modifier = Modifier.fillMaxWidth()
                 )
             }
@@ -435,13 +497,16 @@ fun AddWatchlistDialog(
         confirmButton = {
             Button(
                 onClick = {
+                    onClearServerError()
+                    localError = null
+
                     if (selectedAsset == null) {
                         localError = "Silakan pilih instrumen aset terlebih dahulu."
                         return@Button
                     }
                     val targetPrice = targetPriceStr.toDoubleOrNull()
-                    if (targetPriceStr.isNotBlank() && (targetPrice == null || targetPrice < 0.0)) {
-                        localError = "Target harga beli harus berupa angka yang valid."
+                    if (targetPrice == null || targetPrice <= 0.0) {
+                        localError = "Target harga beli wajib diisi dan harus bernilai > 0."
                         return@Button
                     }
                     localError = null
@@ -457,7 +522,13 @@ fun AddWatchlistDialog(
             }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss, enabled = !isSubmitting) {
+            TextButton(
+                onClick = {
+                    onClearServerError()
+                    onDismiss()
+                },
+                enabled = !isSubmitting
+            ) {
                 Text(text = "Batal")
             }
         }
@@ -468,35 +539,79 @@ fun AddWatchlistDialog(
 fun EditWatchlistDialog(
     item: WatchlistDto,
     isSubmitting: Boolean,
+    serverError: String?,
+    onClearServerError: () -> Unit,
     onDismiss: () -> Unit,
     onUpdate: (Double?, String?) -> Unit
 ) {
-    var targetPriceStr by remember { mutableStateOf(item.targetPrice?.toString() ?: "") }
-    var notes by remember { mutableStateOf(item.notes ?: "") }
+    var targetPriceStr by remember {
+        mutableStateOf(
+            item.effectiveTargetPrice?.let {
+                if (it % 1.0 == 0.0) it.toLong().toString() else it.toString()
+            } ?: ""
+        )
+    }
+    var notes by remember { mutableStateOf(item.effectiveNotes ?: "") }
     var localError by remember { mutableStateOf<String?>(null) }
 
+    val scrollState = rememberScrollState()
+    val displayedError = localError ?: serverError
+
+    LaunchedEffect(displayedError) {
+        if (displayedError != null) {
+            scrollState.animateScrollTo(0)
+        }
+    }
+
     AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(text = "Ubah Watchlist: ${item.tickerSymbol}") },
+        onDismissRequest = {
+            onClearServerError()
+            onDismiss()
+        },
+        title = { Text(text = "Ubah Watchlist: ${item.effectiveTicker}") },
         text = {
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .verticalScroll(rememberScrollState()),
+                    .verticalScroll(scrollState),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                if (localError != null) {
-                    Text(
-                        text = localError!!,
-                        color = MaterialTheme.colorScheme.error,
-                        style = MaterialTheme.typography.bodySmall
-                    )
+                if (displayedError != null) {
+                    Surface(
+                        color = MaterialTheme.colorScheme.errorContainer,
+                        shape = RoundedCornerShape(8.dp),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(10.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Warning,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.error,
+                                modifier = Modifier.size(20.dp)
+                            )
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text(
+                                text = displayedError,
+                                color = MaterialTheme.colorScheme.onErrorContainer,
+                                style = MaterialTheme.typography.bodySmall,
+                                fontWeight = FontWeight.Medium
+                            )
+                        }
+                    }
                 }
 
                 OutlinedTextField(
                     value = targetPriceStr,
-                    onValueChange = { targetPriceStr = it },
-                    label = { Text("Target Harga Beli (Opsional)") },
+                    onValueChange = {
+                        targetPriceStr = CurrencyAmountVisualTransformation.cleanInput(it)
+                        localError = null
+                        onClearServerError()
+                    },
+                    visualTransformation = CurrencyAmountVisualTransformation(),
+                    label = { Text("Target Harga Beli *") },
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                     modifier = Modifier.fillMaxWidth(),
                     singleLine = true
@@ -504,8 +619,13 @@ fun EditWatchlistDialog(
 
                 OutlinedTextField(
                     value = notes,
-                    onValueChange = { notes = it },
-                    label = { Text("Catatan (Opsional)") },
+                    onValueChange = {
+                        if (it.length <= 1000) notes = it
+                        localError = null
+                        onClearServerError()
+                    },
+                    label = { Text("Catatan Analisis (Opsional)") },
+                    supportingText = { Text("${notes.length}/1000") },
                     modifier = Modifier.fillMaxWidth()
                 )
             }
@@ -513,9 +633,12 @@ fun EditWatchlistDialog(
         confirmButton = {
             Button(
                 onClick = {
+                    onClearServerError()
+                    localError = null
+
                     val targetPrice = targetPriceStr.toDoubleOrNull()
-                    if (targetPriceStr.isNotBlank() && (targetPrice == null || targetPrice < 0.0)) {
-                        localError = "Target harga beli harus berupa angka yang valid."
+                    if (targetPrice == null || targetPrice <= 0.0) {
+                        localError = "Target harga beli wajib diisi dan harus bernilai > 0."
                         return@Button
                     }
                     localError = null
@@ -531,7 +654,13 @@ fun EditWatchlistDialog(
             }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss, enabled = !isSubmitting) {
+            TextButton(
+                onClick = {
+                    onClearServerError()
+                    onDismiss()
+                },
+                enabled = !isSubmitting
+            ) {
                 Text(text = "Batal")
             }
         }

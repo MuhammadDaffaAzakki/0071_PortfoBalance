@@ -13,14 +13,21 @@ class AssetRepository(private val apiService: ApiService) {
     private fun parseErrorMessage(response: Response<*>): String {
         return try {
             val errorBody = response.errorBody()?.string()
-            if (!errorBody.isNullOrBlank()) {
-                val json = JSONObject(errorBody)
-                json.optString("message", "Terjadi kesalahan (${response.code()})")
-            } else {
-                "Terjadi kesalahan (${response.code()})"
+            val msg = if (!errorBody.isNullOrBlank()) {
+                JSONObject(errorBody).optString("message", "").takeIf { it.isNotBlank() }
+            } else null
+
+            when {
+                !msg.isNullOrBlank() -> msg
+                response.code() == 403 -> "Akses ditolak. Anda tidak memiliki izin untuk melakukan tindakan ini."
+                else -> "Terjadi kesalahan (${response.code()})"
             }
         } catch (e: Exception) {
-            "Gagal memproses respons server (${response.code()})"
+            if (response.code() == 403) {
+                "Akses ditolak. Anda tidak memiliki izin untuk melakukan tindakan ini."
+            } else {
+                "Gagal memproses respons server (${response.code()})"
+            }
         }
     }
 

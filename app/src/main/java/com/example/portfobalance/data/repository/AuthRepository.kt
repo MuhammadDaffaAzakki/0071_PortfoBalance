@@ -33,7 +33,7 @@ class AuthRepository(
             } else {
                 val errMsg = parseErrorMessage(response.errorBody()?.string())
                     ?: body?.message
-                    ?: "Email atau kata sandi salah."
+                    ?: "Email atau password salah."
                 Result.failure(Exception(errMsg))
             }
         } catch (e: IOException) {

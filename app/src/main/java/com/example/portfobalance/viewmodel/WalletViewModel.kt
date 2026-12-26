@@ -186,6 +186,10 @@ class WalletViewModel(application: Application) : AndroidViewModel(application) 
         }
     }
 
+    suspend fun hasTransactions(walletId: Int): Boolean {
+        return repository.hasTransactions(walletId)
+    }
+
     fun clearMessages() {
         uiState = uiState.copy(errorMessage = null, successMessage = null)
     }

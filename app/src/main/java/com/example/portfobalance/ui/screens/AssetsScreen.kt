@@ -141,7 +141,7 @@ fun AssetsScreen(
         },
         snackbarHost = { SnackbarHost(hostState = snackbarHostState) },
         floatingActionButton = {
-            if (isAdmin || selectedTab == 0) {
+            if (isAdmin) {
                 FloatingActionButton(
                     onClick = {
                         if (selectedTab == 0) {
@@ -150,7 +150,7 @@ fun AssetsScreen(
                             }
                             editingAsset = null
                             showAssetFormDialog = true
-                        } else if (isAdmin) {
+                        } else {
                             editingCategory = null
                             showCategoryFormDialog = true
                         }
@@ -158,11 +158,7 @@ fun AssetsScreen(
                 ) {
                     Icon(
                         imageVector = Icons.Default.Add,
-                        contentDescription = if (selectedTab == 0) {
-                            if (isAdmin) "Tambah Master Aset" else "Tambah Instrumen Kustom"
-                        } else {
-                            "Tambah Kategori"
-                        }
+                        contentDescription = if (selectedTab == 0) "Tambah Master Aset" else "Tambah Kategori"
                     )
                 }
             }
@@ -495,7 +491,7 @@ private fun MasterAssetsTabContent(
             else -> {
                 LazyColumn(
                     verticalArrangement = Arrangement.spacedBy(10.dp),
-                    contentPadding = PaddingValues(bottom = 84.dp)
+                    contentPadding = PaddingValues(bottom = 104.dp)
                 ) {
                     items(assets, key = { it.assetId }) { asset ->
                         MasterAssetCard(
@@ -521,7 +517,7 @@ private fun MasterAssetCard(
     onDelete: () -> Unit
 ) {
     val isCustomAsset = asset.createdBy != null
-    val canModify = if (isAdmin) !isCustomAsset else isCustomAsset
+    val canModify = isAdmin
 
     Card(
         modifier = Modifier
@@ -666,7 +662,7 @@ private fun AssetCategoriesTabContent(
             .fillMaxSize()
             .padding(horizontal = 16.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
-        contentPadding = PaddingValues(top = 12.dp, bottom = 84.dp)
+        contentPadding = PaddingValues(top = 12.dp, bottom = 104.dp)
     ) {
         items(categories, key = { it.categoryId }) { category ->
             Card(
@@ -964,7 +960,9 @@ private fun AssetFormDialog(
                     when {
                         catId == null -> localError = "Kategori aset wajib dipilih terlebih dahulu."
                         ticker.isBlank() -> localError = "Kode ticker wajib diisi."
+                        ticker.trim().length > 20 -> localError = "Kode ticker maksimal 20 karakter."
                         assetName.isBlank() -> localError = "Nama instrumen wajib diisi."
+                        assetName.trim().length > 150 -> localError = "Nama instrumen maksimal 150 karakter."
                         parsedPrice == null || parsedPrice < 0.0 -> localError = "Harga pasar harus berupa angka valid (>= 0)."
                         else -> onSubmit(catId, ticker.trim(), assetName.trim(), currency, parsedPrice, isActive)
                     }
@@ -1038,10 +1036,17 @@ private fun CategoryFormDialog(
             Button(
                 enabled = !isSubmitting,
                 onClick = {
-                    if (name.isBlank()) {
-                        localError = "Nama kategori aset wajib diisi."
-                    } else {
-                        onSubmit(name.trim(), description.trim().takeIf { it.isNotEmpty() })
+                    val trimmedName = name.trim()
+                    when {
+                        trimmedName.isBlank() -> {
+                            localError = "Nama kategori aset wajib diisi."
+                        }
+                        trimmedName.length > 50 -> {
+                            localError = "Nama kategori maksimal 50 karakter."
+                        }
+                        else -> {
+                            onSubmit(trimmedName, description.trim().takeIf { it.isNotEmpty() })
+                        }
                     }
                 }
             ) {

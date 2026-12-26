@@ -32,6 +32,7 @@ import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -80,6 +81,7 @@ import com.example.portfobalance.data.model.HoldingDto
 import com.example.portfobalance.data.model.MasterAssetDto
 import com.example.portfobalance.data.model.TransactionDto
 import com.example.portfobalance.data.model.WalletDto
+import com.example.portfobalance.ui.components.CurrencyAmountVisualTransformation
 import com.example.portfobalance.viewmodel.TransactionViewModel
 import java.text.DecimalFormat
 import java.text.NumberFormat
@@ -108,7 +110,7 @@ fun TransactionsScreen(
             viewModel.clearMessages()
         }
         uiState.errorMessage?.let { err ->
-            if (uiState.transactions.isNotEmpty() || showFormDialog) {
+            if (!showFormDialog && uiState.transactions.isNotEmpty()) {
                 snackbarHostState.showSnackbar(err)
                 viewModel.clearMessages()
             }
@@ -218,7 +220,10 @@ fun TransactionsScreen(
             wallets = uiState.wallets,
             assets = uiState.assets,
             categories = uiState.categories,
+            holdings = uiState.holdings,
             isSubmitting = uiState.isSubmitting,
+            serverError = uiState.errorMessage,
+            onClearServerError = { viewModel.clearMessages() },
             onCreateCustomAsset = { categoryId, ticker, assetName, currency, currentPrice, onCreated ->
                 viewModel.createCustomAsset(
                     categoryId = categoryId,
@@ -230,10 +235,12 @@ fun TransactionsScreen(
                 )
             },
             onDismiss = {
+                viewModel.clearMessages()
                 showFormDialog = false
                 editingTransaction = null
             },
             onSubmit = { walletId, assetId, txType, units, pricePerUnit, fee, totalAmount, date, notes ->
+                viewModel.clearMessages()
                 val target = editingTransaction
                 if (target == null) {
                     viewModel.createTransaction(
@@ -424,7 +431,7 @@ private fun TransactionsHistoryTab(
             else -> {
                 LazyColumn(
                     verticalArrangement = Arrangement.spacedBy(10.dp),
-                    contentPadding = PaddingValues(bottom = 84.dp)
+                    contentPadding = PaddingValues(bottom = 104.dp)
                 ) {
                     items(transactions, key = { it.transactionId }) { tx ->
                         TransactionItemCard(
@@ -573,13 +580,13 @@ private fun HoldingsTabContent(holdings: List<HoldingDto>) {
             .fillMaxSize()
             .padding(horizontal = 16.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
-        contentPadding = PaddingValues(top = 12.dp, bottom = 84.dp)
+        contentPadding = PaddingValues(top = 12.dp, bottom = 104.dp)
     ) {
         items(holdings, key = { it.assetId }) { item ->
-            val hasMarketPrice = item.hasMarketPrice && item.currentPrice > 0.0
+            val hasTxPrice = item.hasTransactionPrice && item.valuationPrice > 0.0
             val costBasis = item.totalUnits * item.averageBuyPrice
-            val displayValuation = if (hasMarketPrice) {
-                if (item.marketValue > 0.0) item.marketValue else item.totalUnits * item.currentPrice
+            val displayValuation = if (hasTxPrice) {
+                if (item.marketValue > 0.0) item.marketValue else item.totalUnits * item.valuationPrice
             } else {
                 costBasis
             }
@@ -642,13 +649,13 @@ private fun HoldingsTabContent(holdings: List<HoldingDto>) {
                         style = MaterialTheme.typography.bodySmall
                     )
                     Text(
-                        text = if (hasMarketPrice) {
-                            "Harga Pasar Saat Ini: ${formatTxMoney(item.currentPrice, item.currency)}"
+                        text = if (hasTxPrice) {
+                            "Harga Transaksi Terakhir: ${formatTxMoney(item.valuationPrice, item.currency)}"
                         } else {
-                            "Harga Pasar: Belum diatur (Acuan harga beli)"
+                            "Harga Transaksi: Belum ada transaksi"
                         },
                         style = MaterialTheme.typography.bodySmall,
-                        color = if (hasMarketPrice) {
+                        color = if (hasTxPrice) {
                             MaterialTheme.colorScheme.onSurface
                         } else {
                             MaterialTheme.colorScheme.onSurfaceVariant
@@ -662,8 +669,8 @@ private fun HoldingsTabContent(holdings: List<HoldingDto>) {
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Text(
-                            text = if (hasMarketPrice) {
-                                "Nilai Pasar: ${formatTxMoney(displayValuation, item.currency)}"
+                            text = if (hasTxPrice) {
+                                "Nilai Posisi: ${formatTxMoney(displayValuation, item.currency)}"
                             } else {
                                 "Nilai Modal: ${formatTxMoney(displayValuation, item.currency)}"
                             },
@@ -672,7 +679,7 @@ private fun HoldingsTabContent(holdings: List<HoldingDto>) {
                             color = MaterialTheme.colorScheme.primary
                         )
 
-                        if (hasMarketPrice) {
+                        if (hasTxPrice && unrealizedPnl != 0.0) {
                             val sign = if (unrealizedPnl >= 0) "+" else ""
                             Text(
                                 text = "$sign${formatTxMoney(unrealizedPnl, item.currency)}",
@@ -684,18 +691,6 @@ private fun HoldingsTabContent(holdings: List<HoldingDto>) {
                                     MaterialTheme.colorScheme.error
                                 }
                             )
-                        } else {
-                            Surface(
-                                shape = RoundedCornerShape(6.dp),
-                                color = MaterialTheme.colorScheme.surfaceContainerHigh
-                            ) {
-                                Text(
-                                    text = "Acuan Modal",
-                                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                            }
                         }
                     }
                 }
@@ -749,7 +744,10 @@ private fun TransactionFormDialog(
     wallets: List<WalletDto>,
     assets: List<MasterAssetDto>,
     categories: List<AssetCategoryDto>,
+    holdings: List<HoldingDto>,
     isSubmitting: Boolean,
+    serverError: String?,
+    onClearServerError: () -> Unit,
     onCreateCustomAsset: (
         categoryId: Int,
         ticker: String,
@@ -807,27 +805,29 @@ private fun TransactionFormDialog(
     val selectedAsset = matchingAssets.find { it.assetId == selectedAssetId }
         ?: assets.find { it.assetId == selectedAssetId }
 
-    var unitsText by remember {
-        mutableStateOf(existingTransaction?.units?.let { if (it > 0.0) it.toString() else "" } ?: "")
+    var unitsText by remember(existingTransaction) {
+        mutableStateOf(formatCleanNumber(existingTransaction?.units))
     }
-    var priceText by remember {
+    var priceText by remember(existingTransaction, selectedAsset) {
         mutableStateOf(
-            existingTransaction?.pricePerUnit?.let { if (it > 0.0) it.toString() else "" }
-                ?: selectedAsset?.currentPrice?.let { if (it > 0.0) it.toString() else "" }
-                ?: ""
+            formatCleanNumber(existingTransaction?.pricePerUnit).ifEmpty {
+                formatCleanNumber(selectedAsset?.currentPrice)
+            }
         )
     }
-    var dividendGrossText by remember {
+    var dividendGrossText by remember(existingTransaction) {
         mutableStateOf(
             if (existingTransaction?.transactionType == "DIVIDEND") {
-                (existingTransaction.totalAmount + existingTransaction.fee).toString()
+                formatCleanNumber(existingTransaction.totalAmount + existingTransaction.fee)
             } else {
                 ""
             }
         )
     }
-    var feeText by remember {
-        mutableStateOf(existingTransaction?.fee?.let { if (it > 0.0) it.toString() else "0" } ?: "0")
+    var feeText by remember(existingTransaction) {
+        mutableStateOf(
+            formatCleanNumber(existingTransaction?.fee).ifEmpty { "0" }
+        )
     }
     var dateText by remember {
         mutableStateOf(existingTransaction?.transactionDate?.take(10) ?: todayString)
@@ -847,9 +847,20 @@ private fun TransactionFormDialog(
     var localError by remember { mutableStateOf<String?>(null) }
 
     val activeCurrency = selectedWallet?.currency ?: selectedAsset?.currency ?: "IDR"
+    val scrollState = rememberScrollState()
+    val displayedError = localError ?: serverError
+
+    LaunchedEffect(displayedError) {
+        if (displayedError != null) {
+            scrollState.animateScrollTo(0)
+        }
+    }
 
     AlertDialog(
-        onDismissRequest = onDismiss,
+        onDismissRequest = {
+            onClearServerError()
+            onDismiss()
+        },
         title = {
             Text(
                 text = if (existingTransaction == null) "Catat Transaksi Investasi" else "Ubah Transaksi",
@@ -858,9 +869,36 @@ private fun TransactionFormDialog(
         },
         text = {
             Column(
-                modifier = Modifier.verticalScroll(rememberScrollState()),
+                modifier = Modifier.verticalScroll(scrollState),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
+                if (displayedError != null) {
+                    Surface(
+                        color = MaterialTheme.colorScheme.errorContainer,
+                        shape = RoundedCornerShape(8.dp),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(10.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Warning,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.error,
+                                modifier = Modifier.size(20.dp)
+                            )
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text(
+                                text = displayedError,
+                                color = MaterialTheme.colorScheme.onErrorContainer,
+                                style = MaterialTheme.typography.bodySmall,
+                                fontWeight = FontWeight.Medium
+                            )
+                        }
+                    }
+                }
+
                 // Pilihan Jenis Transaksi
                 Row(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -951,7 +989,7 @@ private fun TransactionFormDialog(
                                     onClick = {
                                         selectedAssetId = asset.assetId
                                         if (priceText.isBlank() && asset.currentPrice > 0.0) {
-                                            priceText = asset.currentPrice.toString()
+                                            priceText = formatCleanNumber(asset.currentPrice)
                                         }
                                         assetMenuExpanded = false
                                     }
@@ -959,31 +997,16 @@ private fun TransactionFormDialog(
                             }
                         }
                     }
-
-                    TextButton(
-                        onClick = { showQuickAssetDialog = true },
-                        contentPadding = PaddingValues(horizontal = 4.dp, vertical = 0.dp)
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.Add,
-                            contentDescription = null,
-                            modifier = Modifier.size(16.dp)
-                        )
-                        Spacer(modifier = Modifier.width(4.dp))
-                        Text(
-                            text = "Ticker tidak ada? Tambah instrumen $activeCurrency",
-                            style = MaterialTheme.typography.labelMedium
-                        )
-                    }
                 }
 
                 if (txType == "DIVIDEND") {
                     OutlinedTextField(
                         value = dividendGrossText,
                         onValueChange = {
-                            dividendGrossText = it
+                            dividendGrossText = CurrencyAmountVisualTransformation.cleanInput(it)
                             localError = null
                         },
+                        visualTransformation = CurrencyAmountVisualTransformation(),
                         label = { Text("Nominal Dividen Kotor ($activeCurrency)") },
                         singleLine = true,
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
@@ -993,9 +1016,10 @@ private fun TransactionFormDialog(
                     OutlinedTextField(
                         value = unitsText,
                         onValueChange = {
-                            unitsText = it
+                            unitsText = CurrencyAmountVisualTransformation.cleanInput(it)
                             localError = null
                         },
+                        visualTransformation = CurrencyAmountVisualTransformation(),
                         label = { Text("Jumlah Unit / Lembar") },
                         singleLine = true,
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
@@ -1005,9 +1029,10 @@ private fun TransactionFormDialog(
                     OutlinedTextField(
                         value = priceText,
                         onValueChange = {
-                            priceText = it
+                            priceText = CurrencyAmountVisualTransformation.cleanInput(it)
                             localError = null
                         },
+                        visualTransformation = CurrencyAmountVisualTransformation(),
                         label = { Text("Harga per Unit ($activeCurrency)") },
                         singleLine = true,
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
@@ -1018,9 +1043,10 @@ private fun TransactionFormDialog(
                 OutlinedTextField(
                     value = feeText,
                     onValueChange = {
-                        feeText = it
+                        feeText = CurrencyAmountVisualTransformation.cleanInput(it)
                         localError = null
                     },
+                    visualTransformation = CurrencyAmountVisualTransformation(),
                     label = { Text("Biaya Transaksi / Fee ($activeCurrency)") },
                     singleLine = true,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
@@ -1048,25 +1074,24 @@ private fun TransactionFormDialog(
 
                 OutlinedTextField(
                     value = notesText,
-                    onValueChange = { notesText = it },
+                    onValueChange = {
+                        notesText = it
+                        localError = null
+                        onClearServerError()
+                    },
                     label = { Text("Catatan (Opsional)") },
                     maxLines = 2,
                     modifier = Modifier.fillMaxWidth()
                 )
-
-                if (localError != null) {
-                    Text(
-                        text = localError!!,
-                        color = MaterialTheme.colorScheme.error,
-                        style = MaterialTheme.typography.bodySmall
-                    )
-                }
             }
         },
         confirmButton = {
             Button(
                 enabled = !isSubmitting,
                 onClick = {
+                    onClearServerError()
+                    localError = null
+
                     val wId = selectedWalletId
                     val aId = selectedAssetId
                     val parsedFee = feeText.replace(",", ".").toDoubleOrNull() ?: -1.0
@@ -1134,7 +1159,10 @@ private fun TransactionFormDialog(
             }
         },
         dismissButton = {
-            OutlinedButton(onClick = onDismiss) {
+            OutlinedButton(onClick = {
+                onClearServerError()
+                onDismiss()
+            }) {
                 Text("Batal")
             }
         }
@@ -1150,7 +1178,7 @@ private fun TransactionFormDialog(
                 onCreateCustomAsset(catId, ticker, name, curr, price) { createdAsset ->
                     selectedAssetId = createdAsset.assetId
                     if (createdAsset.currentPrice > 0.0) {
-                        priceText = createdAsset.currentPrice.toString()
+                        priceText = formatCleanNumber(createdAsset.currentPrice)
                     }
                     showQuickAssetDialog = false
                 }
@@ -1363,4 +1391,18 @@ private fun formatTxMoney(amount: Double, currency: String): String {
 private fun formatUnits(units: Double): String {
     val formatter = DecimalFormat("#,##0.######")
     return formatter.format(units)
+}
+
+private fun formatCleanNumber(value: Double?): String {
+    if (value == null || value <= 0.0) return ""
+    return if (value.toLong().toDouble() == value) {
+        value.toLong().toString()
+    } else {
+        val str = value.toString()
+        if (str.contains(".")) {
+            str.dropLastWhile { it == '0' }.dropLastWhile { it == '.' }
+        } else {
+            str
+        }
+    }
 }

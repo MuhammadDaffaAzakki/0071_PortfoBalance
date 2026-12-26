@@ -17,7 +17,9 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.ArrowBack
@@ -53,6 +55,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -62,7 +65,9 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.portfobalance.data.model.WalletDto
+import com.example.portfobalance.ui.components.CurrencyAmountVisualTransformation
 import com.example.portfobalance.viewmodel.WalletViewModel
+import kotlinx.coroutines.launch
 import java.text.NumberFormat
 import java.util.Locale
 
@@ -88,7 +93,7 @@ fun WalletsScreen(
             walletViewModel.clearMessages()
         }
         uiState.errorMessage?.let { err ->
-            if (uiState.wallets.isNotEmpty()) {
+            if (!showFormDialog && uiState.wallets.isNotEmpty()) {
                 snackbarHostState.showSnackbar(err)
                 walletViewModel.clearMessages()
             }
@@ -190,10 +195,17 @@ fun WalletsScreen(
                         modifier = Modifier.fillMaxSize(),
                         contentAlignment = Alignment.Center
                     ) {
-                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        Column(
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            modifier = Modifier.padding(16.dp)
+                        ) {
                             CircularProgressIndicator()
                             Spacer(modifier = Modifier.height(12.dp))
                             Text("Memuat daftar dompet...", style = MaterialTheme.typography.bodyMedium)
+                            Spacer(modifier = Modifier.height(12.dp))
+                            Button(onClick = { walletViewModel.loadWallets() }) {
+                                Text("Coba Lagi")
+                            }
                         }
                     }
                 }
@@ -225,7 +237,10 @@ fun WalletsScreen(
                         modifier = Modifier.fillMaxSize(),
                         contentAlignment = Alignment.Center
                     ) {
-                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        Column(
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            modifier = Modifier.padding(16.dp)
+                        ) {
                             Text(
                                 text = if (uiState.searchQuery.isNotBlank() || uiState.selectedCurrency != null) {
                                     "Tidak ada dompet yang sesuai filter."
@@ -235,6 +250,10 @@ fun WalletsScreen(
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
+                            Spacer(modifier = Modifier.height(12.dp))
+                            Button(onClick = { walletViewModel.loadWallets() }) {
+                                Text("Coba Lagi")
+                            }
                         }
                     }
                 }
@@ -242,7 +261,7 @@ fun WalletsScreen(
                 else -> {
                     LazyColumn(
                         modifier = Modifier.fillMaxSize(),
-                        contentPadding = PaddingValues(top = 4.dp, bottom = 88.dp),
+                        contentPadding = PaddingValues(top = 4.dp, bottom = 104.dp),
                         verticalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
                         items(uiState.wallets, key = { it.walletId }) { wallet ->
@@ -284,8 +303,15 @@ fun WalletsScreen(
         WalletFormDialog(
             existingWallet = editingWallet,
             isSubmitting = uiState.isSubmitting,
-            onDismiss = { showFormDialog = false },
+            walletViewModel = walletViewModel,
+            serverError = uiState.errorMessage,
+            onClearServerError = { walletViewModel.clearMessages() },
+            onDismiss = {
+                walletViewModel.clearMessages()
+                showFormDialog = false
+            },
             onSubmit = { name, platform, currency, balance, notes ->
+                walletViewModel.clearMessages()
                 if (editingWallet == null) {
                     walletViewModel.createWallet(
                         walletName = name,
@@ -557,24 +583,47 @@ private fun DetailRow(label: String, value: String) {
 private fun WalletFormDialog(
     existingWallet: WalletDto?,
     isSubmitting: Boolean,
+    walletViewModel: WalletViewModel,
+    serverError: String?,
+    onClearServerError: () -> Unit,
     onDismiss: () -> Unit,
     onSubmit: (name: String, platform: String, currency: String, balance: Double, notes: String?) -> Unit
 ) {
+    val scope = rememberCoroutineScope()
     var walletName by remember { mutableStateOf(existingWallet?.walletName ?: "") }
     var platformName by remember { mutableStateOf(existingWallet?.platformName ?: "") }
     var currency by remember { mutableStateOf(existingWallet?.currency ?: "IDR") }
-    var balanceText by remember {
-        mutableStateOf(
-            existingWallet?.balance?.let {
-                if (it % 1.0 == 0.0) it.toLong().toString() else it.toString()
-            } ?: "0"
-        )
+    val initialBalance = remember(existingWallet) {
+        val b: Double? = existingWallet?.balance
+        if (b == null) {
+            "0"
+        } else if (b.toLong().toDouble() == b) {
+            b.toLong().toString()
+        } else {
+            b.toString()
+        }
     }
+    var balanceText by remember(existingWallet) { mutableStateOf(initialBalance) }
     var notes by remember { mutableStateOf(existingWallet?.notes ?: "") }
+    var walletNameError by remember { mutableStateOf<String?>(null) }
     var validationError by remember { mutableStateOf<String?>(null) }
 
+    val scrollState = rememberScrollState()
+    val displayedError = validationError ?: serverError
+
+    LaunchedEffect(displayedError) {
+        if (displayedError != null) {
+            scrollState.animateScrollTo(0)
+        }
+    }
+
     AlertDialog(
-        onDismissRequest = { if (!isSubmitting) onDismiss() },
+        onDismissRequest = {
+            if (!isSubmitting) {
+                onClearServerError()
+                onDismiss()
+            }
+        },
         title = {
             Text(
                 text = if (existingWallet == null) "Tambah Dompet Sekuritas" else "Ubah Dompet Sekuritas",
@@ -583,18 +632,49 @@ private fun WalletFormDialog(
         },
         text = {
             Column(
-                modifier = Modifier.verticalScroll(rememberScrollState()),
+                modifier = Modifier.verticalScroll(scrollState),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
+                if (displayedError != null) {
+                    Surface(
+                        color = MaterialTheme.colorScheme.errorContainer,
+                        shape = RoundedCornerShape(8.dp),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(10.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Warning,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.error,
+                                modifier = Modifier.size(20.dp)
+                            )
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text(
+                                text = displayedError,
+                                color = MaterialTheme.colorScheme.onErrorContainer,
+                                style = MaterialTheme.typography.bodySmall,
+                                fontWeight = FontWeight.Medium
+                            )
+                        }
+                    }
+                }
+
                 OutlinedTextField(
                     value = walletName,
                     onValueChange = {
                         walletName = it
+                        walletNameError = null
                         validationError = null
+                        onClearServerError()
                     },
                     label = { Text("Nama Dompet *") },
                     placeholder = { Text("Contoh: Dompet ETF Utama") },
                     singleLine = true,
+                    isError = walletNameError != null,
+                    supportingText = { walletNameError?.let { Text(it, color = MaterialTheme.colorScheme.error) } },
                     modifier = Modifier.fillMaxWidth()
                 )
 
@@ -603,6 +683,7 @@ private fun WalletFormDialog(
                     onValueChange = {
                         platformName = it
                         validationError = null
+                        onClearServerError()
                     },
                     label = { Text("Platform Sekuritas *") },
                     placeholder = { Text("Contoh: Ajaib, Bibit, Stockbit") },
@@ -631,10 +712,12 @@ private fun WalletFormDialog(
 
                 OutlinedTextField(
                     value = balanceText,
-                    onValueChange = {
-                        balanceText = it
+                    onValueChange = { input ->
+                        balanceText = CurrencyAmountVisualTransformation.cleanInput(input)
                         validationError = null
+                        onClearServerError()
                     },
+                    visualTransformation = CurrencyAmountVisualTransformation(),
                     label = {
                         Text(if (existingWallet == null) "Saldo Kas Awal *" else "Saldo Kas *")
                     },
@@ -645,35 +728,41 @@ private fun WalletFormDialog(
 
                 OutlinedTextField(
                     value = notes,
-                    onValueChange = { notes = it },
+                    onValueChange = {
+                        notes = it
+                        onClearServerError()
+                    },
                     label = { Text("Catatan (Opsional)") },
                     placeholder = { Text("Contoh: Dana rutin DCA tanggal 25") },
                     maxLines = 3,
                     modifier = Modifier.fillMaxWidth()
                 )
-
-                validationError?.let { err ->
-                    Text(
-                        text = err,
-                        color = MaterialTheme.colorScheme.error,
-                        style = MaterialTheme.typography.bodySmall
-                    )
-                }
             }
         },
         confirmButton = {
             Button(
                 onClick = {
+                    onClearServerError()
+                    validationError = null
+                    walletNameError = null
+
                     val trimmedName = walletName.trim()
+                    val normalizedName = trimmedName.lowercase()
+                    val isDuplicate = walletViewModel.uiState.wallets.any { w: WalletDto ->
+                        w.walletName.trim().lowercase() == normalizedName && w.walletId != existingWallet?.walletId
+                    }
                     val trimmedPlatform = platformName.trim()
                     val parsedBalance = balanceText.trim().replace(",", ".").toDoubleOrNull()
 
                     when {
                         trimmedName.isEmpty() -> {
-                            validationError = "Nama dompet wajib diisi."
+                            walletNameError = "Nama dompet wajib diisi."
                         }
                         trimmedName.length > 100 -> {
-                            validationError = "Nama dompet maksimal 100 karakter."
+                            walletNameError = "Nama dompet maksimal 100 karakter."
+                        }
+                        isDuplicate -> {
+                            walletNameError = "Nama dompet sudah digunakan"
                         }
                         trimmedPlatform.isEmpty() -> {
                             validationError = "Nama platform sekuritas wajib diisi."
@@ -682,7 +771,16 @@ private fun WalletFormDialog(
                             validationError = "Saldo kas harus berupa angka tidak negatif."
                         }
                         else -> {
-                            onSubmit(trimmedName, trimmedPlatform, currency, parsedBalance, notes)
+                            scope.launch {
+                                if (existingWallet != null && existingWallet.currency != currency) {
+                                    val hasTx = walletViewModel.hasTransactions(existingWallet.walletId)
+                                    if (hasTx) {
+                                        validationError = "Mata uang tidak dapat diubah karena dompet sudah memiliki transaksi."
+                                        return@launch
+                                    }
+                                }
+                                onSubmit(trimmedName, trimmedPlatform, currency, parsedBalance, notes)
+                            }
                         }
                     }
                 },
@@ -693,7 +791,10 @@ private fun WalletFormDialog(
         },
         dismissButton = {
             TextButton(
-                onClick = onDismiss,
+                onClick = {
+                    onClearServerError()
+                    onDismiss()
+                },
                 enabled = !isSubmitting
             ) {
                 Text("Batal")
