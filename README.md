@@ -69,3 +69,9 @@ Berikut adalah linimasa pengembangan proyek **PortfoBalance** yang direkonstruks
 - **Rebalancing Engine & Target Alokasi (`RebalancingScreen.kt`)** ( `fb26b2f` ): Implementasi layar yang menampilkan total nilai portofolio (`IDR`), kurs konversi `USD`–`IDR`, serta rekomendasi aksi per kategori (`BELI`, `JUAL`, `TAHAN`), dilengkapi dialog pengaturan target alokasi dengan indikator *live* total persentase (`XX% / 100%`) dan validasi *drift*.
 - **Watchlist Aset (`WatchlistScreen.kt`)** ( `fb26b2f` ): Implementasi layar pantauan instrumen dengan pencarian *debounce* 300 ms, kartu daftar pantauan (target harga beli, harga pasar terkini, dan catatan), serta dialog tambah/ubah *watchlist* dengan dropdown instrumen dan penanganan galat duplikat (`409 Conflict`).
 - **Integrasi Navigasi & Dashboard Investor** ( `fb26b2f` ): Penambahan rute navigasi `Screen.Rebalancing` dan `Screen.Watchlist` pada `AppNavigation.kt` serta tombol akses cepat pada Dashboard Investor.
+
+### 🗓️ Minggu 7 — Tema Emerald Fintech, Audit SRS v1.0 & Perbaikan Konektivitas (1 Januari 2027)
+- **Upgrade Dashboard & Donut Chart Rebalancing** ( `5afcf7f` ): Pembaruan ringkasan *dashboard*, *donut chart* pada layar *rebalancing*, serta *polish UI*.
+- **Penyelarasan Kepatuhan SRS v1.0** ( `c2af181` ): Perapihan format input, *null-safety* DTO, RBAC di sisi UI, dan pembaruan teks bantuan v1.0.
+- **Error Dialog Aset & Format Mata Uang Watchlist** ( `e97c6e7` ): Peningkatan penanganan *error* dialog aset dan format mata uang `USD`/`IDR` pada *watchlist*.
+- **Tema Emerald Fintech & Konektivitas Emulator** ( `25d65ae` ): Penerapan tema **Emerald Fintech**, *redesign* Dashboard Investor, dan perbaikan konektivitas emulator ke backend.
