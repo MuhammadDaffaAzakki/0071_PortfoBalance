@@ -75,3 +75,4 @@ Berikut adalah linimasa pengembangan proyek **PortfoBalance** yang direkonstruks
 - **Penyelarasan Kepatuhan SRS v1.0** ( `c2af181` ): Perapihan format input, *null-safety* DTO, RBAC di sisi UI, dan pembaruan teks bantuan v1.0.
 - **Error Dialog Aset & Format Mata Uang Watchlist** ( `e97c6e7` ): Peningkatan penanganan *error* dialog aset dan format mata uang `USD`/`IDR` pada *watchlist*.
 - **Tema Emerald Fintech & Konektivitas Emulator** ( `25d65ae` ): Penerapan tema **Emerald Fintech**, *redesign* Dashboard Investor, dan perbaikan konektivitas emulator ke backend.
+- **Konfigurasi Jaringan `RetrofitClient`** ( `6eb6f83` ): Penyesuaian konfigurasi `localhost` untuk `adb reverse` pada `RetrofitClient`.
