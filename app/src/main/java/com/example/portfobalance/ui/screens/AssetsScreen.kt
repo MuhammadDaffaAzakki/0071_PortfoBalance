@@ -18,6 +18,10 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.filled.Warning
+import com.example.portfobalance.ui.components.CurrencyAmountVisualTransformation
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
@@ -105,7 +109,7 @@ fun AssetsScreen(
             viewModel.clearMessages()
         }
         uiState.errorMessage?.let { err ->
-            if (uiState.assets.isNotEmpty() || selectedTab == 1 || showAssetFormDialog) {
+            if (!showAssetFormDialog && !showCategoryFormDialog && uiState.assets.isNotEmpty()) {
                 snackbarHostState.showSnackbar(err)
                 viewModel.clearMessages()
             }
@@ -240,12 +244,16 @@ fun AssetsScreen(
             existingAsset = editingAsset,
             categories = uiState.categories,
             isSubmitting = uiState.isSubmitting,
+            serverError = uiState.errorMessage,
+            onClearServerError = { viewModel.clearMessages() },
             onReloadCategories = { viewModel.loadCategories() },
             onDismiss = {
+                viewModel.clearMessages()
                 showAssetFormDialog = false
                 editingAsset = null
             },
             onSubmit = { categoryId, ticker, assetName, currency, currentPrice, isActive ->
+                viewModel.clearMessages()
                 val target = editingAsset
                 if (target == null) {
                     viewModel.createAsset(
@@ -313,11 +321,15 @@ fun AssetsScreen(
         CategoryFormDialog(
             existingCategory = editingCategory,
             isSubmitting = uiState.isSubmitting,
+            serverError = uiState.errorMessage,
+            onClearServerError = { viewModel.clearMessages() },
             onDismiss = {
+                viewModel.clearMessages()
                 showCategoryFormDialog = false
                 editingCategory = null
             },
             onSubmit = { name, desc ->
+                viewModel.clearMessages()
                 val target = editingCategory
                 if (target == null) {
                     viewModel.createCategory(name, desc) {
@@ -757,6 +769,8 @@ private fun AssetFormDialog(
     existingAsset: MasterAssetDto?,
     categories: List<AssetCategoryDto>,
     isSubmitting: Boolean,
+    serverError: String?,
+    onClearServerError: () -> Unit,
     onReloadCategories: () -> Unit,
     onDismiss: () -> Unit,
     onSubmit: (
@@ -794,11 +808,29 @@ private fun AssetFormDialog(
     var ticker by remember { mutableStateOf(existingAsset?.ticker ?: "") }
     var assetName by remember { mutableStateOf(existingAsset?.assetName ?: "") }
     var currency by remember { mutableStateOf(existingAsset?.currency ?: "IDR") }
-    var priceText by remember {
-        mutableStateOf(existingAsset?.currentPrice?.let { if (it > 0.0) it.toString() else "" } ?: "")
+    val initialPrice = remember(existingAsset) {
+        val p: Double? = existingAsset?.currentPrice
+        if (p == null || p <= 0.0) {
+            ""
+        } else if (p.toLong().toDouble() == p) {
+            p.toLong().toString()
+        } else {
+            val s = p.toString()
+            if (s.contains(".")) s.dropLastWhile { it == '0' }.dropLastWhile { it == '.' } else s
+        }
     }
+    var priceText by remember(existingAsset) { mutableStateOf(initialPrice) }
     var isActive by remember { mutableStateOf(existingAsset?.isActive ?: true) }
     var localError by remember { mutableStateOf<String?>(null) }
+
+    val scrollState = rememberScrollState()
+    val displayedError = localError ?: serverError
+
+    LaunchedEffect(displayedError) {
+        if (displayedError != null) {
+            scrollState.animateScrollTo(0)
+        }
+    }
 
     val selectedCategoryName = categories.find { it.categoryId == selectedCategoryId }?.categoryName
         ?: if (categories.isEmpty()) "Memuat kategori..." else "Pilih Kategori Aset"
@@ -811,7 +843,10 @@ private fun AssetFormDialog(
     }
 
     AlertDialog(
-        onDismissRequest = onDismiss,
+        onDismissRequest = {
+            onClearServerError()
+            onDismiss()
+        },
         title = {
             Text(
                 text = dialogTitle,
@@ -819,7 +854,36 @@ private fun AssetFormDialog(
             )
         },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Column(
+                modifier = Modifier.verticalScroll(scrollState),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                if (displayedError != null) {
+                    Surface(
+                        color = MaterialTheme.colorScheme.errorContainer,
+                        shape = RoundedCornerShape(8.dp),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(10.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Warning,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.error,
+                                modifier = Modifier.size(20.dp)
+                            )
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text(
+                                text = displayedError,
+                                color = MaterialTheme.colorScheme.onErrorContainer,
+                                style = MaterialTheme.typography.bodySmall,
+                                fontWeight = FontWeight.Medium
+                            )
+                        }
+                    }
+                }
                 // Pemilih Kategori Aset
                 Box(modifier = Modifier.fillMaxWidth()) {
                     OutlinedTextField(
@@ -874,6 +938,7 @@ private fun AssetFormDialog(
                     onValueChange = {
                         ticker = it.uppercase()
                         localError = null
+                        onClearServerError()
                     },
                     label = { Text("Kode Ticker (contoh: BBRI / NVDA)") },
                     singleLine = true,
@@ -886,6 +951,7 @@ private fun AssetFormDialog(
                     onValueChange = {
                         assetName = it
                         localError = null
+                        onClearServerError()
                     },
                     label = { Text("Nama Instrumen Investasi (contoh: Bank Rakyat Indonesia)") },
                     singleLine = true,
@@ -899,22 +965,30 @@ private fun AssetFormDialog(
                     Text("Mata Uang:", style = MaterialTheme.typography.bodyMedium)
                     FilterChip(
                         selected = currency == "IDR",
-                        onClick = { currency = "IDR" },
+                        onClick = {
+                            currency = "IDR"
+                            onClearServerError()
+                        },
                         label = { Text("IDR") }
                     )
                     FilterChip(
                         selected = currency == "USD",
-                        onClick = { currency = "USD" },
+                        onClick = {
+                            currency = "USD"
+                            onClearServerError()
+                        },
                         label = { Text("USD") }
                     )
                 }
 
                 OutlinedTextField(
                     value = priceText,
-                    onValueChange = {
-                        priceText = it
+                    onValueChange = { input ->
+                        priceText = CurrencyAmountVisualTransformation.cleanInput(input)
                         localError = null
+                        onClearServerError()
                     },
+                    visualTransformation = CurrencyAmountVisualTransformation(),
                     label = { Text("Harga Pasar Saat Ini ($currency) — Opsional") },
                     placeholder = { Text("Kosongkan jika tidak ingin input manual") },
                     singleLine = true,
@@ -931,17 +1005,12 @@ private fun AssetFormDialog(
                         Text("Status Instrumen Aktif")
                         Switch(
                             checked = isActive,
-                            onCheckedChange = { isActive = it }
+                            onCheckedChange = {
+                                isActive = it
+                                onClearServerError()
+                            }
                         )
                     }
-                }
-
-                if (localError != null) {
-                    Text(
-                        text = localError!!,
-                        color = MaterialTheme.colorScheme.error,
-                        style = MaterialTheme.typography.bodySmall
-                    )
                 }
             }
         },
@@ -949,6 +1018,9 @@ private fun AssetFormDialog(
             Button(
                 enabled = !isSubmitting,
                 onClick = {
+                    onClearServerError()
+                    localError = null
+
                     val catId = selectedCategoryId
                     val cleanPriceText = priceText.trim()
                     val parsedPrice = if (cleanPriceText.isEmpty()) {
@@ -976,7 +1048,10 @@ private fun AssetFormDialog(
             }
         },
         dismissButton = {
-            OutlinedButton(onClick = onDismiss) {
+            OutlinedButton(onClick = {
+                onClearServerError()
+                onDismiss()
+            }) {
                 Text("Batal")
             }
         }
@@ -987,6 +1062,8 @@ private fun AssetFormDialog(
 private fun CategoryFormDialog(
     existingCategory: AssetCategoryDto?,
     isSubmitting: Boolean,
+    serverError: String?,
+    onClearServerError: () -> Unit,
     onDismiss: () -> Unit,
     onSubmit: (categoryName: String, description: String?) -> Unit
 ) {
@@ -994,8 +1071,20 @@ private fun CategoryFormDialog(
     var description by remember { mutableStateOf(existingCategory?.description ?: "") }
     var localError by remember { mutableStateOf<String?>(null) }
 
+    val scrollState = rememberScrollState()
+    val displayedError = localError ?: serverError
+
+    LaunchedEffect(displayedError) {
+        if (displayedError != null) {
+            scrollState.animateScrollTo(0)
+        }
+    }
+
     AlertDialog(
-        onDismissRequest = onDismiss,
+        onDismissRequest = {
+            onClearServerError()
+            onDismiss()
+        },
         title = {
             Text(
                 text = if (existingCategory == null) "Tambah Kategori Aset" else "Ubah Kategori Aset",
@@ -1003,12 +1092,43 @@ private fun CategoryFormDialog(
             )
         },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Column(
+                modifier = Modifier.verticalScroll(scrollState),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                if (displayedError != null) {
+                    Surface(
+                        color = MaterialTheme.colorScheme.errorContainer,
+                        shape = RoundedCornerShape(8.dp),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(10.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Warning,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.error,
+                                modifier = Modifier.size(20.dp)
+                            )
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text(
+                                text = displayedError,
+                                color = MaterialTheme.colorScheme.onErrorContainer,
+                                style = MaterialTheme.typography.bodySmall,
+                                fontWeight = FontWeight.Medium
+                            )
+                        }
+                    }
+                }
+
                 OutlinedTextField(
                     value = name,
                     onValueChange = {
                         name = it
                         localError = null
+                        onClearServerError()
                     },
                     label = { Text("Nama Kategori (misal: ETF Syariah)") },
                     singleLine = true,
@@ -1017,25 +1137,24 @@ private fun CategoryFormDialog(
 
                 OutlinedTextField(
                     value = description,
-                    onValueChange = { description = it },
+                    onValueChange = {
+                        description = it
+                        localError = null
+                        onClearServerError()
+                    },
                     label = { Text("Deskripsi Kategori (Opsional)") },
                     maxLines = 3,
                     modifier = Modifier.fillMaxWidth()
                 )
-
-                if (localError != null) {
-                    Text(
-                        text = localError!!,
-                        color = MaterialTheme.colorScheme.error,
-                        style = MaterialTheme.typography.bodySmall
-                    )
-                }
             }
         },
         confirmButton = {
             Button(
                 enabled = !isSubmitting,
                 onClick = {
+                    onClearServerError()
+                    localError = null
+
                     val trimmedName = name.trim()
                     when {
                         trimmedName.isBlank() -> {
@@ -1058,7 +1177,10 @@ private fun CategoryFormDialog(
             }
         },
         dismissButton = {
-            OutlinedButton(onClick = onDismiss) {
+            OutlinedButton(onClick = {
+                onClearServerError()
+                onDismiss()
+            }) {
                 Text("Batal")
             }
         }

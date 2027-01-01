@@ -78,12 +78,6 @@ fun WatchlistScreen(
     val uiState = viewModel.uiState
     val snackbarHostState = remember { SnackbarHostState() }
 
-    val currencyFormat = remember {
-        NumberFormat.getCurrencyInstance(Locale("id", "ID")).apply {
-            maximumFractionDigits = 2
-        }
-    }
-
     LaunchedEffect(uiState.errorMessage, uiState.successMessage) {
         uiState.errorMessage?.let { err ->
             if (!uiState.showAddDialog && uiState.editingItem == null && uiState.watchlists.isNotEmpty()) {
@@ -167,7 +161,6 @@ fun WatchlistScreen(
                         items(uiState.watchlists) { item ->
                             WatchlistCard(
                                 item = item,
-                                currencyFormat = currencyFormat,
                                 onEdit = { viewModel.openEditDialog(item) },
                                 onDelete = { deleteTargetItem = item }
                             )
@@ -244,7 +237,6 @@ fun WatchlistScreen(
 @Composable
 fun WatchlistCard(
     item: WatchlistDto,
-    currencyFormat: NumberFormat,
     onEdit: () -> Unit,
     onDelete: () -> Unit
 ) {
@@ -326,13 +318,13 @@ fun WatchlistCard(
             ) {
                 Column {
                     Text(text = "Harga Pasar", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    val priceStr = if (item.effectiveCurrentPrice > 0) currencyFormat.format(item.effectiveCurrentPrice) else "Belum diatur"
+                    val priceStr = if (item.effectiveCurrentPrice > 0) formatWatchlistMoney(item.effectiveCurrentPrice, item.effectiveCurrency) else "Belum diatur"
                     Text(text = priceStr, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
                 }
                 Column(horizontalAlignment = Alignment.End) {
                     Text(text = "Target Harga Beli", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     val targetPrice = item.effectiveTargetPrice
-                    val targetStr = if (targetPrice != null && targetPrice > 0) currencyFormat.format(targetPrice) else "-"
+                    val targetStr = if (targetPrice != null && targetPrice > 0) formatWatchlistMoney(targetPrice, item.effectiveCurrency) else "-"
                     Text(text = targetStr, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.secondary)
                 }
             }
@@ -465,6 +457,8 @@ fun AddWatchlistDialog(
                     }
                 }
 
+                val activeCurrency = selectedAsset?.currency ?: "IDR"
+
                 OutlinedTextField(
                     value = targetPriceStr,
                     onValueChange = {
@@ -473,9 +467,9 @@ fun AddWatchlistDialog(
                         onClearServerError()
                     },
                     visualTransformation = CurrencyAmountVisualTransformation(),
-                    label = { Text("Target Harga Beli *") },
+                    label = { Text("Target Harga Beli ($activeCurrency) *") },
                     placeholder = { Text("Contoh: 10000") },
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                     modifier = Modifier.fillMaxWidth(),
                     singleLine = true
                 )
@@ -504,7 +498,7 @@ fun AddWatchlistDialog(
                         localError = "Silakan pilih instrumen aset terlebih dahulu."
                         return@Button
                     }
-                    val targetPrice = targetPriceStr.toDoubleOrNull()
+                    val targetPrice = targetPriceStr.trim().replace(",", ".").toDoubleOrNull()
                     if (targetPrice == null || targetPrice <= 0.0) {
                         localError = "Target harga beli wajib diisi dan harus bernilai > 0."
                         return@Button
@@ -603,6 +597,8 @@ fun EditWatchlistDialog(
                     }
                 }
 
+                val activeCurrency = item.effectiveCurrency
+
                 OutlinedTextField(
                     value = targetPriceStr,
                     onValueChange = {
@@ -611,8 +607,8 @@ fun EditWatchlistDialog(
                         onClearServerError()
                     },
                     visualTransformation = CurrencyAmountVisualTransformation(),
-                    label = { Text("Target Harga Beli *") },
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                    label = { Text("Target Harga Beli ($activeCurrency) *") },
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                     modifier = Modifier.fillMaxWidth(),
                     singleLine = true
                 )
@@ -636,7 +632,7 @@ fun EditWatchlistDialog(
                     onClearServerError()
                     localError = null
 
-                    val targetPrice = targetPriceStr.toDoubleOrNull()
+                    val targetPrice = targetPriceStr.trim().replace(",", ".").toDoubleOrNull()
                     if (targetPrice == null || targetPrice <= 0.0) {
                         localError = "Target harga beli wajib diisi dan harus bernilai > 0."
                         return@Button
@@ -665,4 +661,20 @@ fun EditWatchlistDialog(
             }
         }
     )
+}
+
+private fun formatWatchlistMoney(amount: Double, currency: String): String {
+    return if (currency.equals("USD", ignoreCase = true)) {
+        val formatter = NumberFormat.getNumberInstance(Locale.US).apply {
+            minimumFractionDigits = 0
+            maximumFractionDigits = 2
+        }
+        "US$ ${formatter.format(amount)}"
+    } else {
+        val formatter = NumberFormat.getNumberInstance(Locale("id", "ID")).apply {
+            minimumFractionDigits = 0
+            maximumFractionDigits = 0
+        }
+        "Rp ${formatter.format(amount)}"
+    }
 }
