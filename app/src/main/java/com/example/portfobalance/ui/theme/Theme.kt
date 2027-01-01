@@ -1,54 +1,62 @@
 package com.example.portfobalance.ui.theme
 
-import android.app.Activity
-import android.os.Build
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
-import androidx.compose.material3.dynamicDarkColorScheme
-import androidx.compose.material3.dynamicLightColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.graphics.Color
 
 private val DarkColorScheme = darkColorScheme(
-    primary = Purple80,
-    secondary = PurpleGrey80,
-    tertiary = Pink80
+    primary = EmeraldPrimary,
+    onPrimary = EmeraldOnPrimary,
+    primaryContainer = EmeraldSecondary,
+    onPrimaryContainer = EmeraldPrimaryContainer,
+    secondary = EmeraldSecondary,
+    onSecondary = EmeraldOnSecondary,
+    secondaryContainer = EmeraldOnSecondaryContainer,
+    onSecondaryContainer = EmeraldSecondaryContainer,
+    background = Color(0xFF0C1914),
+    surface = Color(0xFF12231C),
+    surfaceVariant = Color(0xFF1B3027),
+    onBackground = Color(0xFFE5F2EC),
+    onSurface = Color(0xFFE5F2EC),
+    onSurfaceVariant = Color(0xFFA5BDB4),
+    outline = Color(0xFF2C483B),
+    error = EmeraldError,
+    errorContainer = EmeraldErrorContainer,
+    onErrorContainer = EmeraldOnErrorContainer
 )
 
 private val LightColorScheme = lightColorScheme(
-    primary = Purple40,
-    secondary = PurpleGrey40,
-    tertiary = Pink40
-
-    /* Other default colors to override
-    background = Color(0xFFFFFBFE),
-    surface = Color(0xFFFFFBFE),
-    onPrimary = Color.White,
-    onSecondary = Color.White,
-    onTertiary = Color.White,
-    onBackground = Color(0xFF1C1B1F),
-    onSurface = Color(0xFF1C1B1F),
-    */
+    primary = EmeraldPrimary,
+    onPrimary = EmeraldOnPrimary,
+    primaryContainer = EmeraldPrimaryContainer,
+    onPrimaryContainer = EmeraldOnPrimaryContainer,
+    secondary = EmeraldSecondary,
+    onSecondary = EmeraldOnSecondary,
+    secondaryContainer = EmeraldSecondaryContainer,
+    onSecondaryContainer = EmeraldOnSecondaryContainer,
+    background = EmeraldBackground,
+    surface = EmeraldSurface,
+    surfaceVariant = EmeraldSurfaceVariant,
+    onBackground = EmeraldOnBackground,
+    onSurface = EmeraldOnSurface,
+    onSurfaceVariant = EmeraldOnSurfaceVariant,
+    outline = EmeraldOutline,
+    error = EmeraldError,
+    errorContainer = EmeraldErrorContainer,
+    onErrorContainer = EmeraldOnErrorContainer
 )
 
 @Composable
 fun PortfoBalanceTheme(
     darkTheme: Boolean = isSystemInDarkTheme(),
-    // Dynamic color is available on Android 12+
-    dynamicColor: Boolean = true,
+    // Set default dynamicColor to false so wallpaper colors don't override the emerald theme
+    dynamicColor: Boolean = false,
     content: @Composable () -> Unit
 ) {
-    val colorScheme = when {
-        dynamicColor && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S -> {
-            val context = LocalContext.current
-            if (darkTheme) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
-        }
-
-        darkTheme -> DarkColorScheme
-        else -> LightColorScheme
-    }
+    val colorScheme = if (darkTheme) DarkColorScheme else LightColorScheme
 
     MaterialTheme(
         colorScheme = colorScheme,

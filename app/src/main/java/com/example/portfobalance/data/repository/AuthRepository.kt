@@ -31,13 +31,15 @@ class AuthRepository(
                 )
                 Result.success(body)
             } else {
-                val errMsg = parseErrorMessage(response.errorBody()?.string())
+                val rawError = response.errorBody()?.string()
+                val errMsg = parseErrorMessage(rawError)
                     ?: body?.message
                     ?: "Email atau password salah."
                 Result.failure(Exception(errMsg))
             }
         } catch (e: IOException) {
-            Result.failure(Exception("Gagal terhubung ke server. Pastikan server API menyala."))
+            val detail = e.localizedMessage ?: e.message ?: e.javaClass.simpleName
+            Result.failure(Exception("Gagal terhubung ke server ($detail). Pastikan server API menyala."))
         } catch (e: Exception) {
             Result.failure(Exception("Terjadi kesalahan: ${e.localizedMessage}"))
         }
@@ -51,13 +53,15 @@ class AuthRepository(
             if (response.isSuccessful && body != null) {
                 Result.success(body)
             } else {
-                val errMsg = parseErrorMessage(response.errorBody()?.string())
+                val rawError = response.errorBody()?.string()
+                val errMsg = parseErrorMessage(rawError)
                     ?: body?.message
                     ?: "Registrasi gagal."
                 Result.failure(Exception(errMsg))
             }
         } catch (e: IOException) {
-            Result.failure(Exception("Gagal terhubung ke server. Pastikan server API menyala."))
+            val detail = e.localizedMessage ?: e.message ?: e.javaClass.simpleName
+            Result.failure(Exception("Gagal terhubung ke server ($detail). Pastikan server API menyala."))
         } catch (e: Exception) {
             Result.failure(Exception("Terjadi kesalahan: ${e.localizedMessage}"))
         }
