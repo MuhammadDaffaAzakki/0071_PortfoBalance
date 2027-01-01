@@ -14,8 +14,8 @@ import java.util.concurrent.TimeUnit
 
 object RetrofitClient {
 
-    // Menggunakan 10.0.2.2 (IP Host PC bawaan Android Emulator) agar terhubung langsung ke backend localhost:3000
-    private const val BASE_URL = "http://10.0.2.2:3000/"
+    // Menggunakan localhost dengan adb reverse (tcp:3000) agar tidak terblokir Local Network Protection Android 17
+    private const val BASE_URL = "http://localhost:3000/"
 
     @Volatile
     private var apiServiceInstance: ApiService? = null
